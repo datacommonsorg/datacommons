@@ -59,11 +59,10 @@ The web application and serving entrypoint.
 * **`server/`**: Python Flask controllers routing web requests, managing natural language explore endpoints (`/api/explore/detect-and-fulfill`), and proxying API traffic.
 * **`static/`**: React and TypeScript browser interface containing data visualizers, map renderers, and statistical charting components.
 * **`build/cdc_services/`**: Container packaging files (`Dockerfile`, `run.sh`, `nginx.conf`) combining Envoy, Mixer, and Website into a unified serving artifact (`datacommons-services`).
-* **`build/cdc_data/`**: Container build files packaging the data preprocessor into `datacommons-data`.
 
 ### [datacommonsorg/import](https://github.com/datacommonsorg/import)
 The data transformation and batch ingestion engine.
-* **`simple/`**: Python data preprocessor (`import/simple`), packaged into `datacommons-data` and executed with `--mode=dcpbridge`.
+* **`simple/`**: Python data preprocessor, packaged into `datacommons-data` by `simple/Dockerfile` and executed with `--mode=dcpbridge`.
 * **`pipeline/ingestion/`**: Apache Beam Java Dataflow pipeline (`GraphIngestionPipeline`) that validates graph entities, computes FarmHash facet IDs, and commits mutations to Cloud Spanner.
 * **`pipeline/workflow/aggregation-helper/`**: Postprocessing Cloud Run job executing BigQuery federated SQL queries to aggregate statistical hierarchies and edge relationships.
 * **`pipeline/workflow/ingestion-helper/`**: FastAPI Cloud Run microservice managing database concurrency locks, ingestion status updates, and Vertex AI text embeddings.
@@ -77,7 +76,7 @@ DCP packages services into container images hosted on Google Cloud Artifact Regi
 | Image Name | Source Repository | Compute Target | Role in Platform |
 | :--- | :--- | :--- | :--- |
 | **`datacommons-services`** | `website` (submodules `mixer`) | Cloud Run Service (`dc-datacommons-service`) | Unified serving container. Hosts Nginx ingress, Website Flask/React frontend, Envoy gRPC-JSON transcoder, and Go Mixer backend. |
-| **`datacommons-data`** | `website` + `import/simple` | Cloud Batch Job (`prep-<timestamp>`, one per workflow run) | Data preprocessor. Runs `stats.main --mode=dcpbridge` to parse CSV and MCF files into JSON-LD chunks. |
+| **`datacommons-data`** | `import/simple` | Cloud Batch Job (`prep-<timestamp>`, one per workflow run) | Data preprocessor. Runs `stats.main --mode=dcpbridge` to parse CSV and MCF files into JSON-LD chunks. |
 | **`ingestion-flex`** | `import/pipeline/ingestion` | Cloud Dataflow | Apache Beam Java Flex Template (`GraphIngestionPipeline`). Ingests graph nodes and observations into Cloud Spanner. |
 | **`datacommons-aggregation-helper`** | `import/pipeline/workflow` | Cloud Run Job (`dc-ingestion-postprocessing-job`) | Postprocessing engine. Uses BigQuery federated queries over Spanner to generate `STAT_VAR_GROUPS`, `LINKED_EDGES`, and `ProvenanceSummary`. |
 | **`datacommons-ingestion-helper`** | `import/pipeline/workflow` | Cloud Run Service (`dc-ingestion-helper`) | Operational coordinator. Provides REST endpoints for Spanner table locks, metadata history, and Vertex AI embeddings. |
@@ -121,11 +120,10 @@ Inside the `datacommons-services` Cloud Run container, traffic is multiplexed ac
 
 | Service Component | Port | Interface | Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Nginx Ingress** | `8080` | HTTP (Public) | Container front door. Routes `/*` to Website, `/core/api/*` to Envoy, and `/mcp/*` to MCP server. |
+| **Nginx Ingress** | `8080` | HTTP (Public) | Container front door. Routes `/*` to Website and `/core/api/*` and `/mcp` to Envoy. |
 | **Website Service** | `7070` | HTTP (Internal) | Python Flask and Gunicorn application serving web pages and UI assets. |
-| **Envoy ESP Sidecar** | `8081` | HTTP (Internal) | REST-to-gRPC transcoder. Translates HTTP/JSON requests into binary gRPC calls for Mixer. |
-| **Mixer Backend** | `12345` | gRPC (Internal) | Core Go data serving engine executing queries against Spanner, Redis, and Base Data Commons. |
-| **MCP Server** | `8082` | HTTP / SSE | Model Context Protocol server. Polls `http://localhost:8081/version` and starts once Mixer is healthy. |
+| **Envoy ESP Sidecar** | `8081` | HTTP (Internal) | API proxy and REST-to-gRPC transcoder. Translates HTTP/JSON requests into binary gRPC calls for Mixer (`12345`) and forwards `/mcp` HTTP requests to Mixer's MCP server (`12346`). |
+| **Mixer Backend** | `12345`, `12346` | gRPC, HTTP (Internal) | Core Go data serving engine (`12345`) and built-in Model Context Protocol (MCP) server (`12346`) executing queries against Spanner, Redis, and Base Data Commons. |
 
 ### Serving Request Lifecycle
 
@@ -134,8 +132,8 @@ Inside the `datacommons-services` Cloud Run container, traffic is multiplexed ac
 * **Nginx Reverse Proxy** inspects the URL path:
   * Static UI routes and explore pages route to Website on port `7070`.
   * `/core/api/*` routes to Envoy ESP on port `8081` with CORS headers and WebSocket upgrade support.
-  * `/mcp/*` routes to the `datacommons-mcp` daemon on port `8082` with streaming buffering disabled.
-* Envoy matches the request against Google API HTTP annotations (`mixer-grpc.pb`), transcodes JSON payloads into binary Protobuf messages, and forwards them to Mixer on port `12345`.
+  * `/mcp` routes to Envoy ESP on port `8081` with proxy buffering disabled.
+* Envoy matches `/core/api/*` requests against Google API HTTP annotations (`mixer-grpc.pb`), transcodes JSON payloads into binary Protobuf messages, and forwards them to Mixer on port `12345`, while forwarding `/mcp` HTTP requests directly to Mixer's MCP server on port `12346`.
 
 #### 2. Mixer Dispatcher and Scatter-Gather Facade
 * Mixer's dispatcher receives incoming gRPC requests.
