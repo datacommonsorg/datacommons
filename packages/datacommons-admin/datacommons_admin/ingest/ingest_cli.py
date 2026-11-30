@@ -17,7 +17,7 @@ import re
 
 import click
 
-from datacommons_admin.core.clients import IngestionJobClient
+from datacommons_admin.core.clients import IngestionJobClient, IngestionMode
 from datacommons_admin.core.terraform.models import TerraformOutputs
 from datacommons_admin.core.terraform.state import get_terraform_outputs
 from datacommons_admin.ingest import report as report_lib
@@ -78,7 +78,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     )
     # Returns the new execution resource right away, not the workflow's result.
     result = client.start_workflow(
-        imports=imports, mode="DRY_RUN" if dry_run else "INGEST"
+        imports=imports, mode=IngestionMode.DRY_RUN if dry_run else IngestionMode.INGEST
     )
     click.secho("Successfully started ingestion workflow!", fg="green", bold=True)
 

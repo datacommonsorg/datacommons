@@ -13,10 +13,20 @@
 # limitations under the License.
 
 import json
+from enum import StrEnum
 
 import click
 import google.auth
 from google.auth.transport.requests import AuthorizedSession
+
+
+class IngestionMode(StrEnum):
+    """How the ingestion workflow runs."""
+
+    # Ingest the data into the database.
+    INGEST = "INGEST"
+    # Write nothing to the database, but produce an ingestion report.
+    DRY_RUN = "DRY_RUN"
 
 
 class IngestionJobClient:
@@ -68,8 +78,10 @@ class IngestionJobClient:
 
         self.session = AuthorizedSession(creds)
 
-    def start_workflow(self, imports: str | None = None, mode: str = "INGEST") -> dict:
-        """Starts an execution of the Cloud Workflow in `mode` (INGEST or DRY_RUN)."""
+    def start_workflow(
+        self, imports: str | None = None, mode: IngestionMode = IngestionMode.INGEST
+    ) -> dict:
+        """Starts an execution of the Cloud Workflow in the given `IngestionMode`."""
         if not self.full_workflow_name:
             raise click.ClickException(
                 "Workflow name must be provided to start a workflow execution."
@@ -80,7 +92,7 @@ class IngestionJobClient:
             imports_list = [imp.strip() for imp in imports.split(",") if imp.strip()]
 
         # The workflow takes its argument as a JSON string.
-        argument = json.dumps({"imports": imports_list, "mode": mode})
+        argument = json.dumps({"imports": imports_list, "mode": mode.value})
         url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions"
         return self._request("POST", url, {"argument": argument})
 
