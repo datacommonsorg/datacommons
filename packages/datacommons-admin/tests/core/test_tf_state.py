@@ -249,8 +249,3 @@ def test_get_terraform_outputs_reads_state_params(
     mock_storage_client.return_value.bucket.assert_called_once_with(
         "tf-state-mock-instance-mock-project"
     )
-
-
-def test_get_terraform_outputs_rejects_state_params_with_separate_arguments() -> None:
-    with pytest.raises(ValueError, match="not both"):
-        get_terraform_outputs(project_id="p", state_params={"project_id": "p"})

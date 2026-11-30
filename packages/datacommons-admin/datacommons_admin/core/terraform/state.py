@@ -219,14 +219,10 @@ def get_terraform_outputs(
 ) -> TerraformOutputs:
     """Fetches, parses, and validates deployment outputs into an immutable TerraformOutputs dataclass.
 
-    Pass either the separate state arguments or `state_params`, the admin CLI's
-    `ctx.obj` dict with the same three keys, not both.
+    `state_params` is the admin CLI's `ctx.obj` dict with the same three keys.
+    If given, it is used in place of the separate state arguments.
     """
     if state_params is not None:
-        if project_id or instance_name or tf_state_location:
-            raise ValueError(
-                "Pass state_params or the separate state arguments, not both."
-            )
         project_id = state_params.get("project_id")
         instance_name = state_params.get("instance_name")
         tf_state_location = state_params.get("tf_state_location")
