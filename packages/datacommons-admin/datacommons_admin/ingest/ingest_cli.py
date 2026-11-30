@@ -129,7 +129,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     "--workflow_id", required=True, help="The workflow execution ID of the run."
 )
 @click.pass_context
-def view(ctx: click.Context, *, workflow_id: str) -> None:
+def view(ctx: click.Context, workflow_id: str) -> None:
     """Print the ingestion report of a previous run, without starting a new one."""
     tf = _terraform_outputs(ctx)
     uri = _report_uri(tf, workflow_id)
