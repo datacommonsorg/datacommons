@@ -42,7 +42,8 @@ def ingest() -> None:
 @click.option(
     "--dry-run",
     is_flag=True,
-    help="Stop after preprocessing, so nothing is written to Spanner.",
+    help="Run ingestion in dry-run mode: nothing is written to the database, "
+    "but an ingestion report is produced.",
 )
 @click.option(
     "--wait/--no-wait",
@@ -99,7 +100,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     click.secho(execution_url, fg="blue", underline=True)
 
     click.echo(
-        "The ingestion summary will be ready when preprocessing finishes. "
+        "The ingestion summary will be ready shortly. "
         f"View it with: datacommons admin ingest view --workflow_id={exec_id}"
     )
     # Dry runs and --wait need a Terraform state with the report outputs; a plain
