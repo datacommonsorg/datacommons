@@ -132,6 +132,17 @@ def test_ingest_start_with_imports_success(
 
 
 @pytest.mark.usefixtures("mock_terraform_ingest")
+def test_ingest_start_fails_on_a_response_without_an_execution_name(
+    runner: CliRunner, mock_job_session
+) -> None:
+    mock_job_session.request.return_value.json.return_value = {}
+    result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code == 1
+    assert "Unexpected response from the Workflows API: {}" in result.output
+
+
+@pytest.mark.usefixtures("mock_terraform_ingest")
 def test_ingest_start_dry_run_sends_dry_run_mode(
     runner: CliRunner, mock_job_session
 ) -> None:

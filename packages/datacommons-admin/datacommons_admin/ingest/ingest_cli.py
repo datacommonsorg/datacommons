@@ -83,14 +83,14 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     )
     click.secho("Successfully started ingestion workflow!", fg="green", bold=True)
 
-    # The execution name looks like
+    # A successful start returns the execution name
     # projects/<project>/locations/<region>/workflows/<workflow>/executions/<id>.
     # Its parts make the console link and the ID that names the report.
-    res_name = result.get("name") or ""
-    exec_match = re.match(_EXECUTION_PATTERN, res_name)
+    exec_match = re.match(_EXECUTION_PATTERN, result.get("name", ""))
     if not exec_match:
-        click.secho(f"Execution resource path: {res_name}", fg="bright_black")
-        return
+        raise click.ClickException(
+            f"Unexpected response from the Workflows API: {result}"
+        )
 
     _, location, wf_name, exec_id = exec_match.groups()
     execution_url = f"https://console.cloud.google.com/workflows/workflow/{location}/{wf_name}/execution/{exec_id}/summary?project={tf.project_id}"
