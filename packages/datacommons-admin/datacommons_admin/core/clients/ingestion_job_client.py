@@ -13,9 +13,20 @@
 # limitations under the License.
 
 import json
+from enum import StrEnum
+
 import click
 import google.auth
 from google.auth.transport.requests import AuthorizedSession
+
+
+class IngestionMode(StrEnum):
+    """How the ingestion workflow runs."""
+
+    # Ingest the data into the database.
+    INGEST = "INGEST"
+    # Write nothing to the database, but produce an ingestion report.
+    DRY_RUN = "DRY_RUN"
 
 
 class IngestionJobClient:
@@ -67,34 +78,42 @@ class IngestionJobClient:
 
         self.session = AuthorizedSession(creds)
 
-    def start_workflow(self, imports: str | None = None) -> dict:
-        """Starts an execution of the Cloud Workflow."""
+    def start_workflow(
+        self, imports: str | None = None, mode: IngestionMode = IngestionMode.INGEST
+    ) -> dict:
+        """Starts an execution of the Cloud Workflow in the given `IngestionMode`."""
         if not self.full_workflow_name:
             raise click.ClickException(
                 "Workflow name must be provided to start a workflow execution."
             )
 
-        # 1. Parse imports argument
         imports_list = []
         if imports:
             imports_list = [imp.strip() for imp in imports.split(",") if imp.strip()]
 
-        # 2. Construct payload argument (must be a JSON string)
-        argument_dict = {
-            "imports": imports_list,
-        }
-
+        # The workflow takes its argument as a JSON string.
+        argument = json.dumps({"imports": imports_list, "mode": mode.value})
         url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions"
-        json_payload = {"argument": json.dumps(argument_dict)}
+        return self._request("POST", url, {"argument": argument})
 
+    def get_workflow_execution_status(self, execution_id: str) -> str:
+        """Returns the state of a workflow execution.
+
+        One of ACTIVE, QUEUED, SUCCEEDED, FAILED, CANCELLED, UNAVAILABLE or
+        STATE_UNSPECIFIED (the `state` field of the Workflows Execution resource).
+        """
+        url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions/{execution_id}"
+        return self._request("GET", url)["state"]
+
+    def _request(self, method: str, url: str, json_payload: dict | None = None) -> dict:
+        """Calls a Workflows API and returns its JSON response."""
         try:
-            response = self.session.post(url, json=json_payload, timeout=300)
+            response = self.session.request(method, url, json=json_payload, timeout=300)
         except Exception as e:
             msg = f"Network or authentication error connecting to Workflow Executions API at {url}: {e}"
             if self.service_account_email:
                 msg += f"\nFailed to impersonate {self.service_account_email}. Please ensure your GCP user account has the 'Service Account Token Creator' (roles/iam.serviceAccountTokenCreator) IAM role."
             raise click.ClickException(msg)
-
         if response.status_code == 401:
             raise click.ClickException(
                 f"HTTP 401 Unauthorized when calling Workflow Executions API at {url}.\n"
