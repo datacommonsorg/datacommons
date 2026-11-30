@@ -91,11 +91,14 @@ def wait_for_report(
 
 
 # Node types listed per provenance; the rest are summarized as "N more".
-_TOP_NODE_TYPES = 5
+_TOP_NODE_TYPES = 30
 
 
-def print_report(report: dict, console: Console) -> None:
-    """Prints a run header and run errors, then a tree per folder."""
+def print_report(report: dict, console: Console, execution_url: str) -> None:
+    """Prints a run header and run errors, then a tree per folder.
+
+    `execution_url` is the Cloud console link to the workflow execution.
+    """
     run = report.get("run", {})
     status = run.get("status") or "UNKNOWN"
     color = "green" if status == "SUCCESS" else "red"
@@ -107,6 +110,8 @@ def print_report(report: dict, console: Console) -> None:
     console.print(
         Panel(header, title="Ingestion report", border_style=color, expand=False)
     )
+    # Outside the panel and unwrapped, so the long URL stays clickable and copyable.
+    console.print(f"Workflow link: {execution_url}", soft_wrap=True)
     for error in report.get("errors", []):
         console.print(_error(error))
     for folder in report.get("folders", []):

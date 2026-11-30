@@ -231,6 +231,10 @@ def test_ingest_view_prints_the_report(runner: CliRunner) -> None:
     assert result.exit_code == 0, result.output
     assert "exec-123" in result.output
     assert f"Full report: {_REPORT_URI}" in result.output
+    assert (
+        "Workflow link: https://console.cloud.google.com/workflows/workflow/"
+        "us-central1/mock-workflow/execution/exec-123/summary?project=mock-proj"
+    ) in result.output
 
 
 @pytest.mark.usefixtures("mock_terraform_ingest", "mock_job_session")
