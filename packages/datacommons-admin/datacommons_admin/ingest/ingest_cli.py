@@ -56,7 +56,11 @@ def ingest() -> None:
 def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> None:
     """Start a data ingestion job execution."""
     click.secho("Datacommons Admin Ingest Start", fg="cyan", bold=True)
-    tf = _terraform_outputs(ctx)
+    click.secho(
+        "Fetching ingestion configuration from Terraform outputs...",
+        fg="bright_black",
+    )
+    tf = get_terraform_outputs(state_params=ctx.obj or {})
 
     click.secho(f"Found workflow: {tf.ingestion_workflow_name}", fg="green")
     click.secho(
@@ -103,20 +107,8 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
         "The ingestion summary will be ready shortly. "
         f"View it with: datacommons admin ingest view --workflow_id={exec_id}"
     )
-    if not wait:
-        return
-
-    # The preprocessor writes the report when preprocessing ends, before a
-    # normal ingestion finishes loading. Poll GCS for it, and use the execution
-    # state to stop early if the run ends without one.
-    uri = _report_uri(tf, exec_id)
-    click.secho(f"Waiting for the ingestion report at {uri}...", fg="bright_black")
-    found = report_lib.wait_for_report(
-        uri,
-        lambda: client.get_workflow_execution_status(exec_id),
-        project_id=tf.project_id,
-    )
-    _print_report(ctx, found, uri)
+    if wait:
+        _wait_for_and_print_report(ctx, tf, client, exec_id)
 
 
 @ingest.command(name="view")
@@ -126,7 +118,11 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
 @click.pass_context
 def view(ctx: click.Context, workflow_id: str) -> None:
     """Print the ingestion report of a previous run, without starting a new one."""
-    tf = _terraform_outputs(ctx)
+    click.secho(
+        "Fetching ingestion configuration from Terraform outputs...",
+        fg="bright_black",
+    )
+    tf = get_terraform_outputs(state_params=ctx.obj or {})
     uri = _report_uri(tf, workflow_id)
     found = report_lib.read_report(uri, tf.project_id)
     if found is None:
@@ -136,20 +132,6 @@ def view(ctx: click.Context, workflow_id: str) -> None:
             "workflow ID may be wrong."
         )
     _print_report(ctx, found, uri)
-
-
-def _terraform_outputs(ctx: click.Context) -> TerraformOutputs:
-    """Returns the deployment's Terraform outputs, using the state options in `ctx`."""
-    click.secho(
-        "Fetching ingestion configuration from Terraform outputs...",
-        fg="bright_black",
-    )
-    state_params = ctx.obj or {}
-    return get_terraform_outputs(
-        project_id=state_params.get("project_id"),
-        instance_name=state_params.get("instance_name"),
-        tf_state_location=state_params.get("tf_state_location"),
-    )
 
 
 def _report_uri(tf: TerraformOutputs, execution_id: str) -> str:
@@ -167,6 +149,28 @@ def _report_uri(tf: TerraformOutputs, execution_id: str) -> str:
     return report_lib.report_uri(
         tf.storage_artifacts_bucket_name, tf.ingestion_artifacts_path, execution_id
     )
+
+
+def _wait_for_and_print_report(
+    ctx: click.Context,
+    tf: TerraformOutputs,
+    client: IngestionJobClient,
+    exec_id: str,
+) -> None:
+    """Waits for the run's ingestion report in GCS and prints it.
+
+    The preprocessor writes the report when preprocessing ends, before a normal
+    ingestion finishes loading. The execution state stops the wait early if the
+    run ends without a report.
+    """
+    uri = _report_uri(tf, exec_id)
+    click.secho(f"Waiting for the ingestion report at {uri}...", fg="bright_black")
+    found = report_lib.wait_for_report(
+        uri,
+        lambda: client.get_workflow_execution_status(exec_id),
+        project_id=tf.project_id,
+    )
+    _print_report(ctx, found, uri)
 
 
 def _print_report(ctx: click.Context, found: dict, uri: str) -> None:
