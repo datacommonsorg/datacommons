@@ -108,6 +108,79 @@ def run_gcloud(args: list[str], project: str) -> list[dict] | dict:
         return []
 
 
+def run_bq(args: list[str], project: str) -> list[dict]:
+    """Executes a bq CLI command non-interactively and parses the JSON response."""
+    try:
+        res = subprocess.run(
+            ["bq"] + args + [f"--project_id={project}", "--format=json"],
+            capture_output=True,
+            text=True,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            timeout=30,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        parsed = json.loads(res.stdout)
+        return parsed if isinstance(parsed, list) else []
+    except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return []
+
+
+def collect_load_balancer_resources(
+    project: str, region: str, matcher: Callable[[str], bool]
+) -> list[ResourceItem]:
+    """Discovers orphaned Load Balancer & networking resources in reverse dependency order."""
+    specs = [
+        # (list_args, delete_args_prefix, scope_args, resource_type)
+        (["compute", "forwarding-rules", "list", "--global"], ["compute", "forwarding-rules", "delete"], ["--global"], "Global Forwarding Rule"),
+        (["compute", "forwarding-rules", "list", f"--regions={region}"], ["compute", "forwarding-rules", "delete"], [f"--region={region}"], "Regional Forwarding Rule"),
+        (["compute", "target-https-proxies", "list"], ["compute", "target-https-proxies", "delete"], ["--global"], "Target HTTPS Proxy"),
+        (["compute", "target-http-proxies", "list"], ["compute", "target-http-proxies", "delete"], ["--global"], "Target HTTP Proxy"),
+        (["compute", "ssl-certificates", "list"], ["compute", "ssl-certificates", "delete"], ["--global"], "SSL Certificate"),
+        (["compute", "url-maps", "list"], ["compute", "url-maps", "delete"], ["--global"], "URL Map"),
+        (["compute", "backend-services", "list", "--global"], ["compute", "backend-services", "delete"], ["--global"], "Backend Service"),
+        (["compute", "security-policies", "list"], ["compute", "security-policies", "delete"], [], "Cloud Armor Security Policy"),
+        (["compute", "network-endpoint-groups", "list", f"--filter=region:{region}"], ["compute", "network-endpoint-groups", "delete"], [f"--region={region}"], "Serverless NEG"),
+        (["compute", "addresses", "list", "--global"], ["compute", "addresses", "delete"], ["--global"], "Global External IP"),
+        (["compute", "addresses", "list", f"--regions={region}"], ["compute", "addresses", "delete"], [f"--region={region}"], "Regional External IP"),
+    ]
+    found: list[ResourceItem] = []
+    for list_args, del_prefix, scope_args, res_type in specs:
+        items = run_gcloud(list_args, project)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            name = item.get("name", "")
+            if not matcher(name):
+                continue
+
+            def _make_delete(
+                n=name,
+                p=project,
+                prefix=del_prefix,
+                scope=scope_args,
+            ):
+                res = subprocess.run(
+                    ["gcloud"] + prefix + [n] + scope + [f"--project={p}", "--quiet"],
+                    check=False,
+                    capture_output=True,
+                )
+                return res.returncode == 0
+
+            extra = f" ({item['address']})" if item.get("address") else ""
+            found.append(
+                ResourceItem(
+                    category="Load Balancer & Networking",
+                    resource_type=res_type,
+                    resource_id=name,
+                    display_info=f"{res_type}: {name}{extra}",
+                    delete_fn=_make_delete,
+                )
+            )
+    return found
+
+
 def confirm_delete(resource_type: str, resource_id: str) -> bool:
     """Prompts the user explicitly before deleting any resource. Defaults to NO."""
     try:
@@ -251,11 +324,11 @@ def main():
     matcher = build_matcher(tag)
 
     # 2. Phase 1: Discovery Manifest
-    print(f"\n==> Scanning 12 GCP resource types in project [{project}]...")
+    print(f"\n==> Scanning 13 GCP resource types in project [{project}]...")
     discovered: list[ResourceItem] = []
 
-    # [1/12] Cloud Run Services
-    print("  [1/12] Checking Cloud Run Services...", end="", flush=True)
+    # [1/13] Cloud Run Services
+    print("  [1/13] Checking Cloud Run Services...", end="", flush=True)
     services = run_gcloud(["run", "services", "list", f"--region={region}"], project)
     svc_count = 0
     for svc in services:
@@ -291,8 +364,8 @@ def main():
             )
     print(f" found {svc_count}")
 
-    # [2/12] Cloud Run Jobs
-    print("  [2/12] Checking Cloud Run Jobs...", end="", flush=True)
+    # [2/13] Cloud Run Jobs
+    print("  [2/13] Checking Cloud Run Jobs...", end="", flush=True)
     jobs = run_gcloud(["run", "jobs", "list", f"--region={region}"], project)
     job_count = 0
     for job in jobs:
@@ -328,8 +401,8 @@ def main():
             )
     print(f" found {job_count}")
 
-    # [3/12] Cloud Workflows
-    print("  [3/12] Checking Cloud Workflows...", end="", flush=True)
+    # [3/13] Cloud Workflows
+    print("  [3/13] Checking Cloud Workflows...", end="", flush=True)
     workflows = run_gcloud(["workflows", "list", f"--location={region}"], project)
     wf_count = 0
     for wf in workflows:
@@ -364,8 +437,8 @@ def main():
             )
     print(f" found {wf_count}")
 
-    # [4/12] Project IAM Bindings
-    print("  [4/12] Checking Project IAM Bindings...", end="", flush=True)
+    # [4/13] Project IAM Bindings
+    print("  [4/13] Checking Project IAM Bindings...", end="", flush=True)
     matching_bindings = find_matching_iam_bindings(project, matcher)
     for m, role in matching_bindings:
         discovered.append(
@@ -381,8 +454,8 @@ def main():
         )
     print(f" found {len(matching_bindings)}")
 
-    # [5/12] Service Accounts
-    print("  [5/12] Checking Service Accounts...", end="", flush=True)
+    # [5/13] Service Accounts
+    print("  [5/13] Checking Service Accounts...", end="", flush=True)
     sas = run_gcloud(["iam", "service-accounts", "list"], project)
     sa_count = 0
     for sa in sas:
@@ -418,8 +491,8 @@ def main():
             )
     print(f" found {sa_count}")
 
-    # [6/12] GCS Buckets
-    print("  [6/12] Checking GCS Buckets...", end="", flush=True)
+    # [6/13] GCS Buckets
+    print("  [6/13] Checking GCS Buckets...", end="", flush=True)
     buckets = run_gcloud(["storage", "buckets", "list"], project)
     bucket_count = 0
     for b in buckets:
@@ -446,8 +519,8 @@ def main():
             )
     print(f" found {bucket_count}")
 
-    # [7/12] Cloud Spanner Instances
-    print("  [7/12] Checking Cloud Spanner Instances...", end="", flush=True)
+    # [7/13] Cloud Spanner Instances
+    print("  [7/13] Checking Cloud Spanner Instances...", end="", flush=True)
     spanner_instances = run_gcloud(["spanner", "instances", "list"], project)
     spanner_count = 0
     for inst in spanner_instances:
@@ -504,8 +577,8 @@ def main():
             )
     print(f" found {spanner_count}")
 
-    # [8/12] MemoryStore Redis Instances
-    print("  [8/12] Checking MemoryStore Redis Instances...", end="", flush=True)
+    # [8/13] MemoryStore Redis Instances
+    print("  [8/13] Checking MemoryStore Redis Instances...", end="", flush=True)
     redis_instances = run_gcloud(
         ["redis", "instances", "list", f"--region={region}"], project
     )
@@ -543,8 +616,8 @@ def main():
             )
     print(f" found {redis_count}")
 
-    # [9/12] Serverless VPC Access Connectors
-    print("  [9/12] Checking Serverless VPC Access Connectors...", end="", flush=True)
+    # [9/13] Serverless VPC Access Connectors
+    print("  [9/13] Checking Serverless VPC Access Connectors...", end="", flush=True)
     connectors = run_gcloud(
         ["compute", "vpc-access", "connectors", "list", f"--region={region}"], project
     )
@@ -583,31 +656,28 @@ def main():
             )
     print(f" found {conn_count}")
 
-    # [10/12] BigQuery Connections
-    print("  [10/12] Checking BigQuery Connections...", end="", flush=True)
-    bq_conns = run_gcloud(
-        ["bigquery", "connections", "list", f"--location={region}"], project
-    )
+    # [10/13] BigQuery Connections (uses bq CLI; connection IDs use underscores)
+    print("  [10/13] Checking BigQuery Connections...", end="", flush=True)
+    bq_conns = run_bq(["ls", "--connection", f"--location={region}"], project)
     bq_count = 0
     for conn in bq_conns:
         name = conn.get("name", "").split("/")[-1]
-        if matcher(name):
+        if matcher(name.replace("_", "-")):
             bq_count += 1
 
             def _make_bq_delete(n=name, p=project, r=region):
                 res = subprocess.run(
                     [
-                        "gcloud",
-                        "bigquery",
-                        "connections",
-                        "delete",
-                        n,
+                        "bq",
+                        "rm",
+                        "--connection",
                         f"--location={r}",
-                        f"--project={p}",
-                        "--quiet",
+                        f"--project_id={p}",
+                        n,
                     ],
                     check=False,
                     capture_output=True,
+                    stdin=subprocess.DEVNULL,
                 )
                 return res.returncode == 0
 
@@ -622,14 +692,14 @@ def main():
             )
     print(f" found {bq_count}")
 
-    # [11/12] API Keys
-    print("  [11/12] Checking API Keys...", end="", flush=True)
+    # [11/13] API Keys
+    print("  [11/13] Checking API Keys...", end="", flush=True)
     keys = run_gcloud(["services", "api-keys", "list"], project)
     keys_count = 0
     for key in keys:
         display_name = key.get("displayName", "")
         key_id = key.get("name", "").split("/")[-1]
-        if matcher(display_name):
+        if matcher(key_id) or matcher(display_name):
             keys_count += 1
 
             def _make_key_delete(k_id=key_id, p=project):
@@ -659,8 +729,8 @@ def main():
             )
     print(f" found {keys_count}")
 
-    # [12/12] Secret Manager Secrets
-    print("  [12/12] Checking Secret Manager Secrets...", end="", flush=True)
+    # [12/13] Secret Manager Secrets
+    print("  [12/13] Checking Secret Manager Secrets...", end="", flush=True)
     secrets = run_gcloud(["secrets", "list"], project)
     sec_count = 0
     for s in secrets:
@@ -686,6 +756,16 @@ def main():
                 )
             )
     print(f" found {sec_count}")
+
+    # [13/13] Load Balancer & Networking Resources (reverse dependency order)
+    print(
+        "  [13/13] Checking Load Balancer & Networking Resources...",
+        end="",
+        flush=True,
+    )
+    lb_items = collect_load_balancer_resources(project, region, matcher)
+    discovered.extend(lb_items)
+    print(f" found {len(lb_items)}")
 
     # 3. Phase 2: Inventory Presentation
     total = len(discovered)
