@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import json
 import re
 
 import click
+from rich.console import Console
 
 from datacommons_admin.core.clients import IngestionJobClient, IngestionMode
 from datacommons_admin.core.terraform.models import TerraformOutputs
@@ -96,8 +96,8 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
             f"Unexpected response from the Workflows API: {result}"
         )
 
-    _, location, wf_name, exec_id = exec_match.groups()
-    execution_url = f"https://console.cloud.google.com/workflows/workflow/{location}/{wf_name}/execution/{exec_id}/summary?project={tf.project_id}"
+    exec_id = exec_match.group(4)
+    execution_url = _execution_url(tf, exec_id)
     click.secho("Execution ID: ", fg="cyan", bold=True, nl=False)
     click.secho(exec_id, fg="green")
     click.secho("Execution console link: ", fg="cyan", bold=True, nl=False)
@@ -131,7 +131,7 @@ def view(ctx: click.Context, workflow_id: str) -> None:
             "preprocessing, may have failed before writing a report, or the "
             "workflow ID may be wrong."
         )
-    _print_report(ctx, found, uri)
+    _print_report(ctx, found, uri, _execution_url(tf, workflow_id))
 
 
 def _report_uri(tf: TerraformOutputs, execution_id: str) -> str:
@@ -170,12 +170,23 @@ def _wait_for_and_print_report(
         lambda: client.get_workflow_execution_status(exec_id),
         project_id=tf.project_id,
     )
-    _print_report(ctx, found, uri)
+    _print_report(ctx, found, uri, _execution_url(tf, exec_id))
 
 
-def _print_report(ctx: click.Context, found: dict, uri: str) -> None:
+def _execution_url(tf: TerraformOutputs, exec_id: str) -> str:
+    """Returns the Cloud console link to a workflow execution."""
+    workflow = tf.ingestion_workflow_name.rsplit("/", 1)[-1]
+    return (
+        f"https://console.cloud.google.com/workflows/workflow/{tf.region}/"
+        f"{workflow}/execution/{exec_id}/summary?project={tf.project_id}"
+    )
+
+
+def _print_report(
+    ctx: click.Context, found: dict, uri: str, execution_url: str
+) -> None:
     """Prints the report; exits with status 1 if the preprocessor failed."""
-    click.echo(json.dumps(found, indent=2))
+    report_lib.print_report(found, Console(), execution_url)
     click.secho(f"Full report: {uri}", fg="bright_black")
     if found.get("run", {}).get("status") == "FAILURE":
         ctx.exit(1)
