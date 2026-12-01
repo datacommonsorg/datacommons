@@ -148,25 +148,25 @@ def collect_load_balancer_resources(
             "Regional Forwarding Rule",
         ),
         (
-            ["compute", "target-https-proxies", "list"],
+            ["compute", "target-https-proxies", "list", "--global"],
             ["compute", "target-https-proxies", "delete"],
             ["--global"],
             "Target HTTPS Proxy",
         ),
         (
-            ["compute", "target-http-proxies", "list"],
+            ["compute", "target-http-proxies", "list", "--global"],
             ["compute", "target-http-proxies", "delete"],
             ["--global"],
             "Target HTTP Proxy",
         ),
         (
-            ["compute", "ssl-certificates", "list"],
+            ["compute", "ssl-certificates", "list", "--global"],
             ["compute", "ssl-certificates", "delete"],
             ["--global"],
             "SSL Certificate",
         ),
         (
-            ["compute", "url-maps", "list"],
+            ["compute", "url-maps", "list", "--global"],
             ["compute", "url-maps", "delete"],
             ["--global"],
             "URL Map",
@@ -184,7 +184,7 @@ def collect_load_balancer_resources(
             "Cloud Armor Security Policy",
         ),
         (
-            ["compute", "network-endpoint-groups", "list", f"--filter=region:{region}"],
+            ["compute", "network-endpoint-groups", "list", f"--regions={region}"],
             ["compute", "network-endpoint-groups", "delete"],
             [f"--region={region}"],
             "Serverless NEG",
@@ -232,7 +232,7 @@ def collect_load_balancer_resources(
                     category="Load Balancer & Networking",
                     resource_type=res_type,
                     resource_id=name,
-                    display_info=f"{res_type}: {name}{extra}",
+                    display_info=f"{name}{extra}",
                     delete_fn=_make_delete,
                 )
             )
@@ -716,7 +716,9 @@ def main():
 
     # [10/13] BigQuery Connections (uses bq CLI; connection IDs use underscores)
     print("  [10/13] Checking BigQuery Connections...", end="", flush=True)
-    bq_conns = run_bq(["ls", "--connection", f"--location={region}"], project)
+    bq_conns = run_bq(
+        ["ls", "--connection", f"--location={region}", "--max_results=1000"], project
+    )
     bq_count = 0
     for conn in bq_conns:
         name = conn.get("name", "").split("/")[-1]
