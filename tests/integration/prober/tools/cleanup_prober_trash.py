@@ -716,9 +716,7 @@ def main():
 
     # [10/13] BigQuery Connections (uses bq CLI; connection IDs use underscores)
     print("  [10/13] Checking BigQuery Connections...", end="", flush=True)
-    bq_conns = run_bq(
-        ["ls", "--connection", f"--location={region}", "--max_results=1000"], project
-    )
+    bq_conns = run_bq(["ls", "--connection", f"--location={region}"], project)
     bq_count = 0
     for conn in bq_conns:
         name = conn.get("name", "").split("/")[-1]
