@@ -44,13 +44,13 @@ Features & Safety:
 """
 
 import argparse
-from dataclasses import dataclass
 import json
 import os
 import re
 import subprocess
 import time
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 
 @dataclass
@@ -130,20 +130,77 @@ def run_bq(args: list[str], project: str) -> list[dict]:
 def collect_load_balancer_resources(
     project: str, region: str, matcher: Callable[[str], bool]
 ) -> list[ResourceItem]:
-    """Discovers orphaned Load Balancer & networking resources in reverse dependency order."""
+    """Discovers orphaned Load Balancer & networking resources in reverse dependency order.
+
+    Each spec tuple contains list args, delete prefix, scope args, and display type.
+    """
     specs = [
-        # (list_args, delete_args_prefix, scope_args, resource_type)
-        (["compute", "forwarding-rules", "list", "--global"], ["compute", "forwarding-rules", "delete"], ["--global"], "Global Forwarding Rule"),
-        (["compute", "forwarding-rules", "list", f"--regions={region}"], ["compute", "forwarding-rules", "delete"], [f"--region={region}"], "Regional Forwarding Rule"),
-        (["compute", "target-https-proxies", "list"], ["compute", "target-https-proxies", "delete"], ["--global"], "Target HTTPS Proxy"),
-        (["compute", "target-http-proxies", "list"], ["compute", "target-http-proxies", "delete"], ["--global"], "Target HTTP Proxy"),
-        (["compute", "ssl-certificates", "list"], ["compute", "ssl-certificates", "delete"], ["--global"], "SSL Certificate"),
-        (["compute", "url-maps", "list"], ["compute", "url-maps", "delete"], ["--global"], "URL Map"),
-        (["compute", "backend-services", "list", "--global"], ["compute", "backend-services", "delete"], ["--global"], "Backend Service"),
-        (["compute", "security-policies", "list"], ["compute", "security-policies", "delete"], [], "Cloud Armor Security Policy"),
-        (["compute", "network-endpoint-groups", "list", f"--filter=region:{region}"], ["compute", "network-endpoint-groups", "delete"], [f"--region={region}"], "Serverless NEG"),
-        (["compute", "addresses", "list", "--global"], ["compute", "addresses", "delete"], ["--global"], "Global External IP"),
-        (["compute", "addresses", "list", f"--regions={region}"], ["compute", "addresses", "delete"], [f"--region={region}"], "Regional External IP"),
+        (
+            ["compute", "forwarding-rules", "list", "--global"],
+            ["compute", "forwarding-rules", "delete"],
+            ["--global"],
+            "Global Forwarding Rule",
+        ),
+        (
+            ["compute", "forwarding-rules", "list", f"--regions={region}"],
+            ["compute", "forwarding-rules", "delete"],
+            [f"--region={region}"],
+            "Regional Forwarding Rule",
+        ),
+        (
+            ["compute", "target-https-proxies", "list"],
+            ["compute", "target-https-proxies", "delete"],
+            ["--global"],
+            "Target HTTPS Proxy",
+        ),
+        (
+            ["compute", "target-http-proxies", "list"],
+            ["compute", "target-http-proxies", "delete"],
+            ["--global"],
+            "Target HTTP Proxy",
+        ),
+        (
+            ["compute", "ssl-certificates", "list"],
+            ["compute", "ssl-certificates", "delete"],
+            ["--global"],
+            "SSL Certificate",
+        ),
+        (
+            ["compute", "url-maps", "list"],
+            ["compute", "url-maps", "delete"],
+            ["--global"],
+            "URL Map",
+        ),
+        (
+            ["compute", "backend-services", "list", "--global"],
+            ["compute", "backend-services", "delete"],
+            ["--global"],
+            "Backend Service",
+        ),
+        (
+            ["compute", "security-policies", "list"],
+            ["compute", "security-policies", "delete"],
+            [],
+            "Cloud Armor Security Policy",
+        ),
+        (
+            ["compute", "network-endpoint-groups", "list", f"--filter=region:{region}"],
+            ["compute", "network-endpoint-groups", "delete"],
+            [f"--region={region}"],
+            "Serverless NEG",
+        ),
+        (
+            ["compute", "addresses", "list", "--global"],
+            ["compute", "addresses", "delete"],
+            ["--global"],
+            "Global External IP",
+        ),
+        (
+            ["compute", "addresses", "list", f"--regions={region}"],
+            ["compute", "addresses", "delete"],
+            [f"--region={region}"],
+            "Regional External IP",
+        ),
     ]
     found: list[ResourceItem] = []
     for list_args, del_prefix, scope_args, res_type in specs:
@@ -165,6 +222,7 @@ def collect_load_balancer_resources(
                     ["gcloud"] + prefix + [n] + scope + [f"--project={p}", "--quiet"],
                     check=False,
                     capture_output=True,
+                    stdin=subprocess.DEVNULL,
                 )
                 return res.returncode == 0
 
@@ -670,6 +728,7 @@ def main():
                     [
                         "bq",
                         "rm",
+                        "--force",
                         "--connection",
                         f"--location={r}",
                         f"--project_id={p}",
