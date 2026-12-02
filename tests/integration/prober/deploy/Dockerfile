@@ -56,6 +56,7 @@ RUN groupadd -r -g 1001 datacommons-runner \
     && chown -R datacommons-runner:datacommons-runner /app
 
 USER 1001:1001
+ENV HOME=/home/datacommons-runner
 
 # Default entrypoint executes the ephemeral prober runner (Provision -> Test -> Destroy)
 ENTRYPOINT ["uv", "run", "python", "tests/integration/prober/prober_runner.py"]
