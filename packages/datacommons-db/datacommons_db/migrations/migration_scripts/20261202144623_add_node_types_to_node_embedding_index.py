@@ -42,17 +42,7 @@ class Migration(SchemaMigration):
     creation_timestamp: str = "2026-12-02T14:46:23Z"
 
     def upgrade(self, spanner_client: SpannerClient) -> None:
-        """Executes forward schema changes to upgrade the database.
-
-        Skips the ALTER when the index already stores node_types, so a rerun
-        after a crash is safe.
-
-        Args:
-            spanner_client: SpannerClient instance to execute DDL / DML.
-
-        Raises:
-            RuntimeError: If the index is missing or any DDL or DML operation fails.
-        """
+        """Add node_types to NodeEmbeddingIndex unless the index already stores it."""
         index = spanner_client.execute_query(_INDEX_EXISTS_QUERY)
         if index.status != ExecutionStatus.SUCCESS:
             raise RuntimeError(
