@@ -33,6 +33,7 @@ import pytest
 from datacommons_db.clients.spanner_client import (
     DdlResult,
     ExecutionStatus,
+    QueryResult,
     SpannerClient,
 )
 from datacommons_db.migrations import MigrationRunner
@@ -242,6 +243,64 @@ def test_bootstrap_migration_ddl_failure_raises() -> None:
 
     with pytest.raises(RuntimeError, match="Failed to create SchemaMigrations table"):
         migration.upgrade(mock_client)
+
+
+def _node_types_migration_client(
+    *, index_exists: bool, already_stored: bool, ddl_status: ExecutionStatus
+) -> MagicMock:
+    """Returns a client mock for the NodeEmbeddingIndex node_types migration."""
+    mock_client = MagicMock(spec=SpannerClient)
+    mock_client.execute_query.side_effect = [
+        QueryResult(status=ExecutionStatus.SUCCESS, rows=[[1]] if index_exists else []),
+        QueryResult(
+            status=ExecutionStatus.SUCCESS, rows=[[1]] if already_stored else []
+        ),
+    ]
+    mock_client.execute_ddl.return_value = DdlResult(
+        status=ddl_status, error_message="DDL failed"
+    )
+    return mock_client
+
+
+@pytest.mark.parametrize(
+    ("index_exists", "already_stored", "ddl_status", "error", "ddl_called"),
+    [
+        (True, False, ExecutionStatus.SUCCESS, None, True),
+        (True, True, ExecutionStatus.SUCCESS, None, False),
+        (False, False, ExecutionStatus.SUCCESS, "does not exist", False),
+        (True, False, ExecutionStatus.ERROR, "Failed to add node_types", True),
+    ],
+    ids=["adds", "already-stored", "index-missing", "ddl-fails"],
+)
+def test_node_types_migration_upgrade(
+    index_exists: bool,
+    already_stored: bool,
+    ddl_status: ExecutionStatus,
+    error: str | None,
+    ddl_called: bool,
+) -> None:
+    """Verifies each branch of the NodeEmbeddingIndex node_types migration."""
+    module = importlib.import_module(
+        "datacommons_db.migrations.migration_scripts."
+        "20261202144623_add_node_types_to_node_embedding_index"
+    )
+    mock_client = _node_types_migration_client(
+        index_exists=index_exists, already_stored=already_stored, ddl_status=ddl_status
+    )
+
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            module.Migration().upgrade(mock_client)
+    else:
+        module.Migration().upgrade(mock_client)
+
+    if ddl_called:
+        mock_client.execute_ddl.assert_called_once_with(
+            ["ALTER VECTOR INDEX NodeEmbeddingIndex ADD STORED COLUMN node_types"],
+            timeout=module._BACKFILL_TIMEOUT_SECONDS,
+        )
+    else:
+        mock_client.execute_ddl.assert_not_called()
 
 
 def test_cumulative_schema_matches_snapshot_file() -> None:
