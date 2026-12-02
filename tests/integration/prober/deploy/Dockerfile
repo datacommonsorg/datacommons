@@ -50,5 +50,12 @@ RUN uv sync --frozen || uv sync
 # 3. Copy test harness and runner
 COPY tests/ ./tests/
 
+# 4. Run as a dedicated non-root user with a writable home directory (for gcloud/terraform/uv)
+RUN groupadd -r -g 1001 datacommons-runner \
+    && useradd -r -m -g 1001 -u 1001 datacommons-runner \
+    && chown -R datacommons-runner:datacommons-runner /app
+
+USER 1001:1001
+
 # Default entrypoint executes the ephemeral prober runner (Provision -> Test -> Destroy)
 ENTRYPOINT ["uv", "run", "python", "tests/integration/prober/prober_runner.py"]
