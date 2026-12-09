@@ -143,8 +143,6 @@ class DatacommonsCLI:
                 f"{base_url}/datacommons-admin",
                 "--with",
                 f"{base_url}/datacommons-db",
-                "--with",
-                f"{base_url}/datacommons-schema",
                 "datacommons",
             ] + args
 

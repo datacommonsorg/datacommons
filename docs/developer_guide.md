@@ -20,8 +20,7 @@ datacommons/
 │   ├── datacommons-cli/                 # User-facing CLI entrypoint (datacommons)
 │   ├── datacommons-admin/               # Administrative logic, scaffolding, and cloud clients
 │   ├── datacommons-db/                  # Database models, Spanner client (DCGraph), migrations
-│   ├── datacommons-schema/              # Pydantic models for JSON-LD and MCF parsing
-│   └── datacommons-api/                 # API service layer components
+│   └── datacommons-devtools/            # Internal developer tooling (migrations, snapshots)
 │
 ├── infra/
 │   └── dcp/                             # Terraform modules for provisioning GCP infrastructure
@@ -51,11 +50,7 @@ datacommons/
 | `packages/datacommons-cli` | `datacommons-cli` | Thin distribution wrapper that exposes the `datacommons` console script and routes subcommands. Published to PyPI. |
 | `packages/datacommons-admin` | `datacommons-admin` | Core administrative logic: template downloading for `admin init`, Spanner migration triggers for `admin init-db`, and Cloud Workflows API integration for `admin ingest start`. Published to PyPI. |
 | `packages/datacommons-db` | `datacommons-db` | Database layer containing SQLAlchemy models, the `DCGraph` Spanner client, and versioned migration DDL scripts in `migration_scripts/`. Published to PyPI. |
-| `packages/datacommons-schema` | `datacommons-schema` | Graph schema data models and format converters between MCF and compact JSON-LD *(unpublished prototype)*. |
-| `packages/datacommons-api` | `datacommons-api` | Internal API endpoints and service interfaces *(unpublished prototype)*. |
-
-> [!NOTE]
-> **Unpublished Prototype Packages**: `packages/datacommons-schema` and `packages/datacommons-api` are not published to PyPI. They represent initial architecture explorations that the team pivoted away from, preserved in the workspace for potential future reuse. Only `datacommons-cli`, `datacommons-admin`, and `datacommons-db` are actively built, versioned, and published.
+| `packages/datacommons-devtools` | `datacommons-devtools` | Internal developer tooling for schema migrations and snapshot generation *(not published to PyPI)*. |
 
 ### How `uv Workspace` Works
 The repository root defines a unified workspace in `pyproject.toml`:
@@ -169,7 +164,6 @@ Running on latest involves four platform layers:
       --from "git+https://github.com/datacommonsorg/datacommons.git@main#subdirectory=packages/datacommons-cli" \
       --with "git+https://github.com/datacommonsorg/datacommons.git@main#subdirectory=packages/datacommons-admin" \
       --with "git+https://github.com/datacommonsorg/datacommons.git@main#subdirectory=packages/datacommons-db" \
-      --with "git+https://github.com/datacommonsorg/datacommons.git@main#subdirectory=packages/datacommons-schema" \
       datacommons admin <command>
     ```
     > [!NOTE]

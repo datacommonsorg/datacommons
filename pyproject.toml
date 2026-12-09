@@ -34,9 +34,7 @@ test = [
     "pytest-cov==7.1.0",
     "diff-cover==11.0.0",
     "datacommons-client>=2.1.6",
-    "datacommons-api",
     "datacommons-db",
-    "datacommons-schema",
     "datacommons-admin",
     "google-cloud-spanner>=3.40.0",
     "google-cloud-storage>=2.14.0",
@@ -52,9 +50,7 @@ Issues = "https://github.com/datacommonsorg/datacommons/issues"
 Source = "https://github.com/datacommonsorg/datacommons"
 
 [tool.uv.sources]
-datacommons-api = { workspace = true }
 datacommons-db = { workspace = true }
-datacommons-schema = { workspace = true }
 datacommons-cli = { workspace = true }
 datacommons-admin = { workspace = true }
 datacommons-devtools = { workspace = true }
