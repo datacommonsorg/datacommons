@@ -20,7 +20,6 @@ from sqlalchemy.types import String
 from datacommons_db.models.base import Base
 from datacommons_db.models.node import NodeRecord
 
-
 EDGE_TABLE_NAME = "Edge"
 
 
@@ -74,7 +73,8 @@ class EdgeRecord(Base):
         },
     )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
+        """Return a string representation of the edge record."""
         return f"<EdgeRecord(subj='{self.subject_id}', pred='{self.predicate}', obj='{self.object_id}', prov='{self.provenance}')>"
 
 

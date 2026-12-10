@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import posixpath
 import re
 import ssl
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -41,9 +43,24 @@ def _get_github_templates(ref: str) -> tuple[str, str, str, str]:
 
     def fetch(filename: str) -> str:
         url = f"{base_url}/{filename}"
+        parsed = urllib.parse.urlparse(url)
+        normalized_path = posixpath.normpath(urllib.parse.unquote(parsed.path))
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc != "raw.githubusercontent.com"
+            or not normalized_path.startswith("/datacommonsorg/datacommons/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(f"Unexpected template URL: {url}")
 
-        req = urllib.request.Request(url, headers={"User-Agent": "DataCommons-CLI"})
-        with urllib.request.urlopen(req, timeout=10, context=ssl_context) as response:
+        # Scheme, host, and repo path prefix are validated above.
+        req = urllib.request.Request(  # noqa: S310
+            url, headers={"User-Agent": "DataCommons-CLI"}
+        )
+        with urllib.request.urlopen(  # noqa: S310  # nosec B310
+            req, timeout=10, context=ssl_context
+        ) as response:
             return response.read().decode("utf-8")
 
     return (
@@ -71,7 +88,7 @@ def _validate_instance_name(instance_name: str) -> tuple[bool, str]:
 
 
 def _resolve_project_config(
-    project_id: str, instance_name: str, force: bool
+    project_id: str, instance_name: str, *, force: bool
 ) -> tuple[str, str, Path]:
     """Resolves project ID and instance name, and determines target directory."""
     if project_id:
@@ -117,7 +134,9 @@ def _resolve_project_config(
     return resolved_project_id, resolved_instance_name, target_dir
 
 
-def _check_existing_files(target_dir: Path, use_remote_state: bool, force: bool):
+def _check_existing_files(
+    target_dir: Path, *, use_remote_state: bool, force: bool
+) -> None:
     """Checks if target files already exist and raises error if they do (and not force)."""
     main_tf_path = target_dir / "main.tf"
     tfvars_path = target_dir / "terraform.tfvars"
@@ -145,8 +164,9 @@ def _setup_dcp_config_dir(
     tf_state_prefix: str,
     dc_api_key_secret_name: str,
     ref: str,
+    *,
     use_remote_state: bool,
-):
+) -> None:
     """Downloads and populates Terraform templates."""
     target_dir.mkdir(parents=True, exist_ok=True)
     click.secho(f"Creating directory: {target_dir}", fg="bright_black")
@@ -181,8 +201,10 @@ def _setup_dcp_config_dir(
 
         (target_dir / "terraform.tfvars").write_text(tfvars_content, encoding="utf-8")
 
-    except Exception as e:
-        raise click.ClickException(f"Failed to initialize Terraform templates: {e}")
+    except Exception as e:  # noqa: BLE001
+        raise click.ClickException(
+            f"Failed to initialize Terraform templates: {e}"
+        ) from e
 
     remote_state_info = ""
     if use_remote_state and bucket_name:

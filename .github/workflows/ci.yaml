@@ -57,9 +57,8 @@ jobs:
       - name: Check formatting with Ruff
         run: uv run ruff format --check
 
-      # TODO(dwnoble): Fix lint issues and uncomment these
-      #- name: Lint with Ruff
-      #  run: uv run ruff check
+      - name: Lint with Ruff
+        run: uv run ruff check
 
       - name: Run tests
         env:

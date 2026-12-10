@@ -22,7 +22,8 @@ class NodeRepository:
     Repository for managing nodes in the database.
     """
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session) -> None:
+        """Initialize the repository with a SQLAlchemy session."""
         self.session = session
 
     def get_node(self, subject_id: str) -> NodeModel:
