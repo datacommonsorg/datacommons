@@ -13,22 +13,23 @@
 # limitations under the License.
 
 import sys
+from typing import NoReturn
 
 import click
 from google.api_core import exceptions
 from google.cloud import storage
+
 from datacommons_admin.core.terraform.state import get_default_bucket_name
 from datacommons_admin.core.utils.ui_utils import (
     _confirm,
     _log_resolved_value,
 )
 
-
 DEFAULT_BUCKET_LOCATION = "US"
 
 
 def _create_and_configure_bucket(
-    storage_client,
+    storage_client: storage.Client,
     bucket_name: str,
     project_id: str,
     location: str = DEFAULT_BUCKET_LOCATION,
@@ -39,7 +40,9 @@ def _create_and_configure_bucket(
     """
     click.echo(f"  - {'Status'.ljust(12)}: Not found")
     click.echo(f"  - {'Project'.ljust(12)}: {project_id}")
-    _log_resolved_value("Location", location, location == DEFAULT_BUCKET_LOCATION)
+    _log_resolved_value(
+        "Location", location, is_default=location == DEFAULT_BUCKET_LOCATION
+    )
 
     if not _confirm("Create this bucket?", default=True):
         return False
@@ -61,7 +64,7 @@ def _create_and_configure_bucket(
     return True
 
 
-def _abort_bucket_setup(is_default: bool):
+def _abort_bucket_setup(*, is_default: bool) -> NoReturn:
     click.secho(
         "  No bucket available for remote Terraform state storage. Cancelling setup.",
         fg="red",
@@ -77,10 +80,11 @@ def _abort_bucket_setup(is_default: bool):
 
 
 def _ensure_bucket_ready(
-    storage_client,
+    storage_client: storage.Client,
     bucket_name: str,
     project_id: str,
     location: str = DEFAULT_BUCKET_LOCATION,
+    *,
     is_default: bool = False,
 ) -> bool:
     """Checks if bucket exists and is ready to use, or creates it if missing.
@@ -88,12 +92,12 @@ def _ensure_bucket_ready(
     Returns True if the bucket is ready to use, False if the user wants to try another name.
     """
     try:
-        bucket = storage_client.get_bucket(bucket_name)
+        storage_client.get_bucket(bucket_name)
         click.echo(f"  - {'Status'.ljust(12)}: Found")
         # Only prompt to reuse if it was the default bucket
         if is_default:
             if not _confirm("Use this bucket?", default=True):
-                _abort_bucket_setup(is_default)
+                _abort_bucket_setup(is_default=is_default)
         else:
             click.echo("  Proceeding...")
         return True
@@ -102,8 +106,7 @@ def _ensure_bucket_ready(
             storage_client, bucket_name, project_id, location
         ):
             return True
-        else:
-            _abort_bucket_setup(is_default)
+        _abort_bucket_setup(is_default=is_default)
 
 
 def _configure_remote_state(
@@ -115,11 +118,11 @@ def _configure_remote_state(
     """Handles Google Cloud Storage state bucket verification, creation, and IAM setup."""
     try:
         storage_client = storage.Client(project=project_id)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise click.ClickException(
             f"Failed to initialize Google Cloud Storage client for project '{project_id}': {e}. "
             "Ensure you are authenticated via 'gcloud auth application-default login'."
-        )
+        ) from e
 
     is_default = False
     if not bucket_name:
@@ -129,33 +132,33 @@ def _configure_remote_state(
     click.echo(
         "Setting up Google Cloud Storage bucket for storing terraform state remotely:"
     )
-    _log_resolved_value("Name", bucket_name, is_default)
+    _log_resolved_value("Name", bucket_name, is_default=is_default)
 
     try:
         ready = _ensure_bucket_ready(
-            storage_client, bucket_name, project_id, location, is_default
+            storage_client, bucket_name, project_id, location, is_default=is_default
         )
     except exceptions.Unauthorized as e:
         raise click.ClickException(
             f"Authentication failed: {e}\n"
             "Please ensure you are authenticated. Run 'gcloud auth application-default login' and try again."
-        )
+        ) from e
     except exceptions.Forbidden as e:
         raise click.ClickException(
             f"Permission denied: {e}\n"
             f"Please ensure your account has 'Storage Admin' or 'Project Editor' permissions in project '{project_id}'."
-        )
+        ) from e
     except click.Abort:
         click.echo("")
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         click.secho(
             f"  Error: Failed to access or create bucket gs://{bucket_name}.",
             fg="red",
             bold=True,
         )
         click.secho(f"  {e}", fg="red")
-        raise click.ClickException("Setup cancelled.")
+        raise click.ClickException("Setup cancelled.") from e
 
     if not ready:
         raise click.ClickException("Setup cancelled.")

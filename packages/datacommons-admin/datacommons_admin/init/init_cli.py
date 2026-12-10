@@ -91,6 +91,7 @@ def init(
     dc_api_key_secret_id: str,
     dc_api_key: str,
     tf_git_ref: str,
+    *,
     force: bool,
     tf_remote_state: bool,
     tf_state_bucket: str,
@@ -111,11 +112,11 @@ def init(
     click.secho("\n[Project configuration]", fg="cyan", bold=True)
     click.secho("Configuring project settings...", fg="bright_black")
     resolved_project_id, resolved_instance_name, target_dir = _resolve_project_config(
-        project_id, instance_name, force
+        project_id, instance_name, force=force
     )
 
     # Refuse to overwrite existing files unless --force is specified
-    _check_existing_files(target_dir, tf_remote_state, force)
+    _check_existing_files(target_dir, use_remote_state=tf_remote_state, force=force)
 
     # 2. Secret Manager setup. Runs before anything else is created so a
     # disabled API or missing permission stops init cleanly, not half way.
@@ -159,7 +160,7 @@ def init(
         resolved_tf_state_prefix,
         dc_api_key_secret_name,
         tf_git_ref,
-        tf_remote_state,
+        use_remote_state=tf_remote_state,
     )
 
     click.secho(

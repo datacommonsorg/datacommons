@@ -288,18 +288,22 @@ def test_permission_denied_names_roles_and_docs(
 
 
 def test_missing_credentials_suggests_adc_login() -> None:
-    with patch(
-        f"{_MODULE}.secretmanager.SecretManagerServiceClient",
-        side_effect=google_auth_exceptions.DefaultCredentialsError("no ADC"),
-    ):
-        with pytest.raises(
+    with (
+        patch(
+            f"{_MODULE}.secretmanager.SecretManagerServiceClient",
+            side_effect=google_auth_exceptions.DefaultCredentialsError("no ADC"),
+        ),
+        pytest.raises(
             click.ClickException, match="gcloud auth application-default login"
-        ):
-            _configure()
+        ),
+    ):
+        _configure()
 
 
 def test_abort_at_prompt_propagates(client: MagicMock) -> None:
     client.get_secret.side_effect = exceptions.NotFound("not found")
-    with patch(f"{_MODULE}._prompt", side_effect=click.Abort()):
-        with pytest.raises(click.Abort):
-            _configure()
+    with (
+        patch(f"{_MODULE}._prompt", side_effect=click.Abort()),
+        pytest.raises(click.Abort),
+    ):
+        _configure()

@@ -14,6 +14,7 @@
 
 # models.py
 import sqlalchemy as sa
+from sqlalchemy.orm import relationship
 from sqlalchemy.types import Boolean, String
 
 from datacommons_db.models.base import Base
@@ -37,7 +38,7 @@ class ObservationRecord(Base):
     )
     facet_id = sa.Column(
         String(1024), sa.ForeignKey("Node.subject_id"), primary_key=True
-    )  # TODO: Is facet_id a DCID?
+    )  # TODO(dwnoble): Is facet_id a DCID?
 
     # Store the org.datacommons.Observations map<string, string> natively as JSON
     # This allows direct querying into the keys (dates) and values within Spanner
@@ -62,5 +63,6 @@ class ObservationRecord(Base):
     )
     facet_node = relationship("NodeRecord", foreign_keys=[facet_id], lazy="joined")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
+        """Return a string representation of the observation record."""
         return f"<ObservationRecord(variable_measured='{self.variable_measured}', observation_about='{self.observation_about}', facet_id='{self.facet_id}')>"

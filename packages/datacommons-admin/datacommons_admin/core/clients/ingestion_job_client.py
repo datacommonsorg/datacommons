@@ -109,11 +109,11 @@ class IngestionJobClient:
         """Calls a Workflows API and returns its JSON response."""
         try:
             response = self.session.request(method, url, json=json_payload, timeout=300)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             msg = f"Network or authentication error connecting to Workflow Executions API at {url}: {e}"
             if self.service_account_email:
                 msg += f"\nFailed to impersonate {self.service_account_email}. Please ensure your GCP user account has the 'Service Account Token Creator' (roles/iam.serviceAccountTokenCreator) IAM role."
-            raise click.ClickException(msg)
+            raise click.ClickException(msg) from e
         if response.status_code == 401:
             raise click.ClickException(
                 f"HTTP 401 Unauthorized when calling Workflow Executions API at {url}.\n"
@@ -130,7 +130,7 @@ class IngestionJobClient:
                     or error_data.get("error", {}).get("message")
                     or response.text
                 )
-            except Exception:
+            except (ValueError, AttributeError):
                 error_msg = response.text
 
             raise click.ClickException(
@@ -139,5 +139,5 @@ class IngestionJobClient:
 
         try:
             return response.json()
-        except Exception:
+        except ValueError:
             return {"status": "success", "message": response.text}
