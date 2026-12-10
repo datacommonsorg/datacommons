@@ -100,8 +100,6 @@ def build_git_cli_cmd(ref: str, args: list[str]) -> list[str]:
         f"{base_url}/datacommons-admin",
         "--with",
         f"{base_url}/datacommons-db",
-        "--with",
-        f"{base_url}/datacommons-schema",
         "datacommons",
         *args,
     ]

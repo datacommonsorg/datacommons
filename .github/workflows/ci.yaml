@@ -57,7 +57,7 @@ jobs:
       - name: Check formatting with Ruff
         run: uv run ruff format --check
 
-      # TODO(dwnoble): Fix formatting issues in datacommons-schema and uncomment these
+      # TODO(dwnoble): Fix lint issues and uncomment these
       #- name: Lint with Ruff
       #  run: uv run ruff check
 

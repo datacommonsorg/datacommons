@@ -34,9 +34,7 @@ test = [
     "pytest-cov==7.1.0",
     "diff-cover==11.0.0",
     "datacommons-client>=2.1.6",
-    "datacommons-api",
     "datacommons-db",
-    "datacommons-schema",
     "datacommons-admin",
     "google-cloud-spanner>=3.40.0",
     "google-cloud-storage>=2.14.0",
@@ -52,16 +50,17 @@ Issues = "https://github.com/datacommonsorg/datacommons/issues"
 Source = "https://github.com/datacommonsorg/datacommons"
 
 [tool.uv.sources]
-datacommons-api = { workspace = true }
 datacommons-db = { workspace = true }
-datacommons-schema = { workspace = true }
 datacommons-cli = { workspace = true }
 datacommons-admin = { workspace = true }
 datacommons-devtools = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "packages/*",
+    "packages/datacommons-admin",
+    "packages/datacommons-cli",
+    "packages/datacommons-db",
+    "packages/datacommons-devtools",
 ]
 
 [tool.coverage.run]
@@ -88,7 +87,6 @@ exclude_also = [
 # Visit https://docs.astral.sh/ruff/rules/ for detailed rule descriptions.
 extend-select = [
   "ERA",  # removes commented-out code from Python files.
-  "FAST", # linting FastAPI specifics
   "YTT",  # Flake8 checks for misuse of `sys.version` or `sys.version_info`
   "ANN",  # Flake8 Type Annotation Checks
   "S",    # Automated security testing with bandit and flake8.
