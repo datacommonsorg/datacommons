@@ -15,11 +15,16 @@
 FROM python:3.13-slim
 
 # Copy standalone static binaries for terraform and uv
-COPY --from=hashicorp/terraform:1.10 /bin/terraform /bin/terraform
+COPY --from=hashicorp/terraform:1.17 /bin/terraform /bin/terraform
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Install system dependencies (ca-certificates, git, google-cloud-cli) and clean up in a single layer
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Cache-buster passed by Cloud Build so --cache-from never serves stale OS security patches
+ARG OS_PATCH_DATE=unknown
+
+# Patch base OS packages, install runtime dependencies (ca-certificates, git, google-cloud-cli),
+# and remove build-only tools (curl, gnupg) in a single layer
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     git \
@@ -27,7 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list \
     && curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \
     && apt-get update && apt-get install -y --no-install-recommends google-cloud-cli \
-    && apt-get purge -y --auto-remove gnupg \
+    && apt-get purge -y --auto-remove curl gnupg \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 
@@ -44,8 +49,11 @@ ENV COMMIT_SHA=$COMMIT_SHA \
 COPY pyproject.toml uv.lock VERSION README.md LICENSE ./
 COPY packages/ ./packages/
 
-# 2. Pre-install dependencies (cached unless dependencies change)
-RUN uv sync --frozen || uv sync
+# 2. Pre-install only runtime + test dependencies (excludes lint/dev tools such as pre-commit/virtualenv)
+RUN uv sync --frozen --no-default-groups --group test
+
+# Prevent runtime `uv run` calls from re-syncing omitted dev/lint dependency groups
+ENV UV_NO_SYNC=1
 
 # 3. Copy test harness and runner
 COPY tests/ ./tests/
