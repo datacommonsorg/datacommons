@@ -37,10 +37,8 @@ datacommons/
 │   ├── codelabs/                        # Hands-on interactive tutorials
 │   └── architecture/                    # Technical deep dives and specifications
 │
-├── tests/                               # Integration tests and automated cloud probers
-│   └── integration/                     # Hermetic Docker Compose test suite and GCP testbed
-│
-└── experimental/                        # Experimental tools and artifact build scripts
+└── tests/                               # Integration tests and automated cloud probers
+    └── integration/                     # Hermetic Docker Compose test suite and GCP testbed
 ```
 
 ### Monorepo Packages Breakdown
@@ -57,8 +55,10 @@ The repository root defines a unified workspace in `pyproject.toml`:
 ```toml
 [tool.uv.workspace]
 members = [
-    "packages/*",
-    "tools",
+    "packages/datacommons-admin",
+    "packages/datacommons-cli",
+    "packages/datacommons-db",
+    "packages/datacommons-devtools",
 ]
 ```
 When you run commands using `uv`, all member packages are installed into a single shared virtual environment located at `.venv/` in editable mode. Any changes you make to `packages/datacommons-admin/` or `packages/datacommons-db/` take effect immediately without requiring reinstallation.
