@@ -22,7 +22,9 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 ARG OS_PATCH_DATE=unknown
 
 # Patch base OS packages, install runtime dependencies (ca-certificates, git, google-cloud-cli),
-# and remove build-only tools (curl, gnupg) in a single layer
+# and remove build-only tools (curl, gnupg) in a single layer.
+# Intentionally unpinned so rebuilds always pick up latest Debian/Cloud SDK security patches.
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
     ca-certificates \
