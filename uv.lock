@@ -18,6 +18,7 @@ members = [
     "datacommons-devtools",
     "datacommons-platform",
 ]
+constraints = [{ name = "virtualenv", specifier = ">=21.7.12" }]
 
 [[package]]
 name = "alembic"
