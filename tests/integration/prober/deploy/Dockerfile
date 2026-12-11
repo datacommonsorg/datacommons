@@ -12,30 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.13-slim
+FROM python:3.13-alpine
 
-# Copy standalone static binaries for terraform and uv
-COPY --from=hashicorp/terraform:1.10 /bin/terraform /bin/terraform
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# Copy standalone binaries for terraform, uv, and Google Cloud CLI (alpine build)
+COPY --from=hashicorp/terraform:1.17 /bin/terraform /usr/local/bin/terraform
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+COPY --from=gcr.io/google.com/cloudsdktool/google-cloud-cli:alpine /google-cloud-sdk /google-cloud-sdk
 
-# Install system dependencies (ca-certificates, git, google-cloud-cli) and clean up in a single layer
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Cache-buster passed by Cloud Build so --cache-from never serves stale OS security patches
+ARG OS_PATCH_DATE=unknown
+
+# Patch base OS packages and install minimal runtime dependencies (ca-certificates, git).
+# Intentionally unpinned so rebuilds always pick up latest Alpine security patches.
+# hadolint ignore=DL3018
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     ca-certificates \
-    curl \
-    git \
-    gnupg \
-    && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list \
-    && curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg \
-    && apt-get update && apt-get install -y --no-install-recommends google-cloud-cli \
-    && apt-get purge -y --auto-remove gnupg \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
+    git
 
 WORKDIR /app
 
-# Environment settings to eliminate build caches and runtime buffering
+# Environment settings to eliminate build caches and runtime buffering.
+# CRC32C_PURE_PYTHON=1 avoids requiring a C compiler for google-crc32c on musllinux
+# (both during build-time uv sync and runtime `uv tool run --from git+...`).
 ARG COMMIT_SHA=unknown
 ENV COMMIT_SHA=$COMMIT_SHA \
+    PATH="/google-cloud-sdk/bin:$PATH" \
+    CLOUDSDK_PYTHON=/usr/local/bin/python3 \
+    CRC32C_PURE_PYTHON=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_NO_CACHE=1
@@ -44,19 +48,33 @@ ENV COMMIT_SHA=$COMMIT_SHA \
 COPY pyproject.toml uv.lock VERSION README.md LICENSE ./
 COPY packages/ ./packages/
 
-# 2. Pre-install dependencies (cached unless dependencies change)
-RUN uv sync --frozen || uv sync
+# 2. Pre-install only runtime + test dependencies (excludes lint/dev tools such as pre-commit/virtualenv)
+RUN uv sync --frozen --no-default-groups --group test
+
+# Prevent runtime `uv run` calls from re-syncing omitted dev/lint dependency groups
+ENV UV_NO_SYNC=1
 
 # 3. Copy test harness and runner
 COPY tests/ ./tests/
 
-# 4. Run as a dedicated non-root user with a writable home directory (for gcloud/terraform/uv)
-RUN groupadd -r -g 1001 datacommons-runner \
-    && useradd -r -m -g 1001 -u 1001 datacommons-runner \
-    && chown -R datacommons-runner:datacommons-runner /app
+# 4. Create dedicated non-root user with a writable home directory (for gcloud/terraform/uv)
+RUN addgroup -S -g 1001 datacommons-runner \
+    && adduser -S -h /home/datacommons-runner -u 1001 -G datacommons-runner datacommons-runner \
+    && mkdir -p /home/datacommons-runner \
+    && chown -R datacommons-runner:datacommons-runner /app /home/datacommons-runner
 
 USER 1001:1001
 ENV HOME=/home/datacommons-runner
+
+# 5. Smoke-test runtime binaries, writable HOME, and Python imports as the non-root user
+RUN test -w "$HOME" \
+    && gcloud --version \
+    && gcloud config list \
+    && terraform version \
+    && git --version \
+    && uv --version \
+    && uv run python -c "import google_crc32c, google.cloud.storage, google.cloud.spanner, cryptography, certifi" \
+    && uv run python tests/integration/prober/prober_runner.py --help > /dev/null
 
 # Default entrypoint executes the ephemeral prober runner (Provision -> Test -> Destroy)
 ENTRYPOINT ["uv", "run", "python", "tests/integration/prober/prober_runner.py"]
