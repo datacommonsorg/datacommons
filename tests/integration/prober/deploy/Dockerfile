@@ -57,19 +57,24 @@ ENV UV_NO_SYNC=1
 # 3. Copy test harness and runner
 COPY tests/ ./tests/
 
-# 4. Smoke-test runtime binaries and Python imports, then create non-root user
-RUN gcloud --version \
+# 4. Create dedicated non-root user with a writable home directory (for gcloud/terraform/uv)
+RUN addgroup -S -g 1001 datacommons-runner \
+    && adduser -S -h /home/datacommons-runner -u 1001 -G datacommons-runner datacommons-runner \
+    && mkdir -p /home/datacommons-runner \
+    && chown -R datacommons-runner:datacommons-runner /app /home/datacommons-runner
+
+USER 1001:1001
+ENV HOME=/home/datacommons-runner
+
+# 5. Smoke-test runtime binaries, writable HOME, and Python imports as the non-root user
+RUN test -w "$HOME" \
+    && gcloud --version \
+    && gcloud config list \
     && terraform version \
     && git --version \
     && uv --version \
     && uv run python -c "import google_crc32c, google.cloud.storage, google.cloud.spanner, cryptography, certifi" \
-    && uv run python tests/integration/prober/prober_runner.py --help > /dev/null \
-    && addgroup -S -g 1001 datacommons-runner \
-    && adduser -S -u 1001 -G datacommons-runner datacommons-runner \
-    && chown -R datacommons-runner:datacommons-runner /app
-
-USER 1001:1001
-ENV HOME=/home/datacommons-runner
+    && uv run python tests/integration/prober/prober_runner.py --help > /dev/null
 
 # Default entrypoint executes the ephemeral prober runner (Provision -> Test -> Destroy)
 ENTRYPOINT ["uv", "run", "python", "tests/integration/prober/prober_runner.py"]
