@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 from datacommons_admin.core.clients.ingestion_helper_client import IngestionHelperClient
+from google.auth.transport.requests import AuthorizedSession
 
 
 @pytest.mark.parametrize(
@@ -39,7 +40,8 @@ def test_local_urls_bypass_gcp_auth(
 ) -> None:
     client = IngestionHelperClient(base_url=base_url)
 
-    assert type(client.session) is requests.Session
+    assert isinstance(client.session, requests.Session)
+    assert not isinstance(client.session, AuthorizedSession)
     mock_auth_default.assert_not_called()
     mock_fetch_id_token.assert_not_called()
 
