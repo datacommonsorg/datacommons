@@ -359,6 +359,23 @@ def test_execute_ddl_single_statement():
     assert client.table_exists("SingleTable") is True
 
 
+@pytest.mark.parametrize(
+    ("timeout", "expected_kwargs"),
+    [(None, {}), (3600, {"timeout": 3600})],
+    ids=["library-default", "explicit"],
+)
+def test_execute_ddl_passes_timeout(
+    timeout: float | None, expected_kwargs: dict[str, float]
+) -> None:
+    """Verifies that execute_ddl waits with the given timeout, or the library default."""
+    client = SpannerClient("proj", "inst", "db", region="us-central1")
+    operation = MagicMock()
+    with patch.object(client.database, "update_ddl", return_value=operation):
+        result = client.execute_ddl(["DROP TABLE Edge"], timeout=timeout)
+    assert result.status == ExecutionStatus.SUCCESS
+    operation.result.assert_called_once_with(**expected_kwargs)
+
+
 def test_execute_ddl_drop_table():
     client = SpannerClient("proj", "inst", "db", region="us-central1")
     result1 = client.execute_ddl(
