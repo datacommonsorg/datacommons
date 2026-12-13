@@ -602,6 +602,15 @@ launch_and_poll_preprocessing_job:
             allocationPolicy:
               serviceAccount:
                 email: '${preprocessing_service_account_email}'
+%{ if preprocessing_machine_type != "" }
+              instances:
+                - policy:
+                    machineType: '${preprocessing_machine_type}'
+                    provisioningModel: STANDARD
+                    bootDisk:
+                      type: '${startswith(preprocessing_machine_type, "c4") || startswith(preprocessing_machine_type, "c3") ? "hyperdisk-balanced" : "pd-balanced"}'
+                      sizeGb: ${preprocessing_boot_disk_size_gb}
+%{ endif }
 %{ if worker_subnetwork != "" || vpc_network != "" || worker_ip_configuration == "WORKER_IP_PRIVATE" }
               network:
                 networkInterfaces:

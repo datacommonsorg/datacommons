@@ -120,7 +120,9 @@ variable "ingestion_config" {
     preprocessing_job_image   = optional(string)
     preprocessing_job_cpu     = string
     preprocessing_job_memory  = string
-    preprocessing_job_timeout = string
+    preprocessing_job_timeout           = string
+    preprocessing_job_machine_type      = optional(string, "")
+    preprocessing_job_boot_disk_size_gb = optional(number, 200)
 
     # Postprocessing Job
     postprocessing_job_image   = optional(string)

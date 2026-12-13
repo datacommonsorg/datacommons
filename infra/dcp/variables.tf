@@ -553,6 +553,18 @@ variable "ingestion_preprocessing_job_timeout" {
   default     = "21600s"
 }
 
+variable "ingestion_preprocessing_job_machine_type" {
+  description = "Optional GCE machine type for the pre-processing Cloud Batch VM (e.g. 'c4d-standard-384'). When empty, Cloud Batch auto-selects a machine type from cpu/memory (up to 128 vCPUs)."
+  type        = string
+  default     = ""
+}
+
+variable "ingestion_preprocessing_job_boot_disk_size_gb" {
+  description = "Boot disk size in GiB for the pre-processing Cloud Batch VM when ingestion_preprocessing_job_machine_type is set."
+  type        = number
+  default     = 200
+}
+
 # =============================================================================
 # Ingestion - Postprocessing Job
 # =============================================================================

@@ -83,7 +83,9 @@ variable "preprocessing_config" {
     image   = optional(string)
     cpu     = optional(string)
     memory  = optional(string)
-    timeout = optional(string)
+    timeout           = optional(string)
+    machine_type      = optional(string, "")
+    boot_disk_size_gb = optional(number, 200)
 
     # Identity
     service_account_email     = string
