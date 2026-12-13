@@ -49,6 +49,13 @@ Documentation = "https://github.com/datacommonsorg/datacommons#readme"
 Issues = "https://github.com/datacommonsorg/datacommons/issues"
 Source = "https://github.com/datacommonsorg/datacommons"
 
+[tool.uv]
+# Minimum versions for transitive dependencies with known CVEs. Without these,
+# `uv sync` / `uv run` reinstall the locked vulnerable versions.
+constraint-dependencies = [
+  "virtualenv>=21.7.12",  # CVE-2026-102930 (via pre-commit)
+]
+
 [tool.uv.sources]
 datacommons-db = { workspace = true }
 datacommons-cli = { workspace = true }
