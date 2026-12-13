@@ -18,6 +18,15 @@ resource "google_spanner_database_iam_member" "dataflow_spanner_user" {
   member   = "serviceAccount:${google_service_account.dataflow_sa[0].email}"
 }
 
+resource "google_spanner_database_iam_member" "dataflow_spanner_data_boost" {
+  count    = var.deploy ? 1 : 0
+  project  = var.project_id
+  instance = var.spanner_config.instance_id
+  database = var.spanner_config.database_id
+  role     = "roles/spanner.databaseReaderWithDataBoost"
+  member   = "serviceAccount:${google_service_account.dataflow_sa[0].email}"
+}
+
 resource "google_project_iam_member" "dataflow_worker" {
   count   = var.deploy ? 1 : 0
   project = var.project_id

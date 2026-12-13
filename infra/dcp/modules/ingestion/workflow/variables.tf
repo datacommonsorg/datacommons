@@ -222,6 +222,12 @@ variable "dataflow_worker_machine_type" {
   }
 }
 
+variable "dataflow_incremental_write" {
+  type        = bool
+  description = "Enable incremental Spanner diff writes in the Dataflow ingestion pipeline"
+  default     = false
+}
+
 check "dataflow_workers_limits" {
   assert {
     condition     = var.dataflow_max_workers >= var.dataflow_num_workers

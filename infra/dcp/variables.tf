@@ -690,6 +690,12 @@ variable "ingestion_dataflow_worker_machine_type" {
   }
 }
 
+variable "ingestion_dataflow_incremental_write" {
+  description = "When true, Dataflow diffs incoming TimeSeries/Observation/Edge rows against Spanner (using Data Boost) and writes only changes instead of deleting and rewriting the provenance."
+  type        = bool
+  default     = false
+}
+
 variable "skip_container_restarts" {
   description = "Set to true to skip updating container restart timestamps, speeding up terraform apply when container images have not changed."
   type        = bool

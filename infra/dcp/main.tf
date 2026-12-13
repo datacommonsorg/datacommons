@@ -201,6 +201,7 @@ locals {
     dataflow_max_workers                 = var.ingestion_dataflow_max_workers
     dataflow_num_workers                 = var.ingestion_dataflow_num_workers
     dataflow_worker_machine_type         = var.ingestion_dataflow_worker_machine_type
+    dataflow_incremental_write           = var.ingestion_dataflow_incremental_write
 
     # Ingestion Lock Approaching Retention Alerts & Scheduler Prober
     enable_lock_retention_alerts       = var.ingestion_enable_lock_retention_alerts

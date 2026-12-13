@@ -43,6 +43,11 @@ main:
               stagingLocation: '$${temp_gcs_uri}'
               forceCombineNodes: 'true'
               isBaseDc: 'false'
+    - maybe_set_incremental_write:
+        switch:
+          - condition: '$${default(map.get(input, "incrementalWrite"), ${dataflow_incremental_write})}'
+            assign:
+              - launch_params.incrementalWrite: 'true'
     - validate_mode:
         switch:
           - condition: '$${not(mode in ["INGEST", "DRY_RUN"])}'
