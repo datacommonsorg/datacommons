@@ -80,10 +80,11 @@ variable "preprocessing_config" {
 
   type = object({
     # Batch job runtime
-    image   = optional(string)
-    cpu     = optional(string)
-    memory  = optional(string)
-    timeout = optional(string)
+    image      = optional(string)
+    cpu        = optional(string)
+    memory     = optional(string)
+    timeout    = optional(string)
+    task_count = optional(number, 1)
 
     # Identity
     service_account_email     = string
