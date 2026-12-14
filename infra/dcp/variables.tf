@@ -702,6 +702,17 @@ variable "ingestion_dataflow_worker_machine_type" {
   }
 }
 
+variable "ingestion_dataflow_autoscaling_algorithm" {
+  description = "Dataflow worker autoscaling algorithm ('THROUGHPUT_BASED' or 'NONE'). Use 'NONE' for large bulk Spanner writes to prevent CPU-based scale-down during I/O-bound commits."
+  type        = string
+  default     = "THROUGHPUT_BASED"
+
+  validation {
+    condition     = contains(["THROUGHPUT_BASED", "NONE"], var.ingestion_dataflow_autoscaling_algorithm)
+    error_message = "The ingestion_dataflow_autoscaling_algorithm must be 'THROUGHPUT_BASED' or 'NONE'."
+  }
+}
+
 variable "ingestion_dataflow_incremental_write" {
   description = "When true, Dataflow diffs incoming TimeSeries/Observation/Edge rows against Spanner (using Data Boost) and writes only changes instead of deleting and rewriting the provenance."
   type        = bool

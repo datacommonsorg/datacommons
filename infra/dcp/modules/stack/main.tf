@@ -262,6 +262,7 @@ module "ingestion_workflow" {
   dataflow_max_workers                 = var.ingestion_config.dataflow_max_workers
   dataflow_num_workers                 = var.ingestion_config.dataflow_num_workers
   dataflow_worker_machine_type         = var.ingestion_config.dataflow_worker_machine_type
+  dataflow_autoscaling_algorithm       = var.ingestion_config.dataflow_autoscaling_algorithm
   dataflow_incremental_write           = var.ingestion_config.dataflow_incremental_write
   preprocessing_config = {
     image                     = var.ingestion_config.preprocessing_job_image

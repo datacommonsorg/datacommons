@@ -484,9 +484,17 @@ launch_and_poll_dataflow:
               serviceAccountEmail: '${dataflow_service_account_email}'
               tempLocation: $${temp_gcs_uri}
               stagingLocation: $${temp_gcs_uri}
+%{ if dataflow_autoscaling_algorithm != "NONE" }
               maxWorkers: ${dataflow_max_workers}
+%{ endif }
               numWorkers: ${dataflow_num_workers}
               machineType: '${dataflow_worker_machine_type}'
+          - params_map: $${launch_params}
+%{ if dataflow_autoscaling_algorithm == "NONE" }
+    - inject_autoscaling_algorithm:
+        assign:
+          - params_map.autoscalingAlgorithm: "NONE"
+%{ endif }
 %{ if worker_ip_configuration != "WORKER_IP_UNSPECIFIED" }
     - inject_ip:
         assign:
@@ -507,7 +515,7 @@ launch_and_poll_dataflow:
             launchParameter:
               jobName: $${job_name}
               containerSpecGcsPath: $${template_path}
-              parameters: $${launch_params}
+              parameters: $${params_map}
               environment: $${env_map}
         result: launch_result
 
