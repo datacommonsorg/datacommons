@@ -108,7 +108,7 @@ def print_report(report: dict, console: Console, execution_url: str) -> None:
     header.add_row("Status", f"[bold {color}]{status}[/]")
     header.add_row("Took", _duration(run.get("startTime"), run.get("endTime")))
     console.print(
-        Panel(header, title="Ingestion report", border_style=color, expand=False)
+        Panel(header, title="Pre-Ingestion Report", border_style=color, expand=False)
     )
     # Outside the panel and unwrapped, so the long URL stays clickable and copyable.
     console.print(f"Workflow link: {execution_url}", soft_wrap=True)
