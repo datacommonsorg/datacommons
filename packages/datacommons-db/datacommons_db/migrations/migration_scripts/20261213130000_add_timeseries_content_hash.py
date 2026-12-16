@@ -18,9 +18,7 @@ from datacommons_db.migrations.base import SchemaMigration
 _ADD_CONTENT_HASH_COLUMN_DDL = (
     "ALTER TABLE TimeSeries ADD COLUMN content_hash BYTES(16)"
 )
-_ADD_MAX_DATE_COLUMN_DDL = (
-    "ALTER TABLE TimeSeries ADD COLUMN max_date STRING(32)"
-)
+_ADD_MAX_DATE_COLUMN_DDL = "ALTER TABLE TimeSeries ADD COLUMN max_date STRING(32)"
 _CREATE_COVERING_INDEX_DDL = """
 CREATE INDEX TimeSeriesByProvenanceWithHash ON TimeSeries(provenance)
 STORING (content_hash, max_date)
