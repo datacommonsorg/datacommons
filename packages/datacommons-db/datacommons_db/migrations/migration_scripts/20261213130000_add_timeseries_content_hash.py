@@ -33,7 +33,14 @@ class Migration(SchemaMigration):
     creation_timestamp: str = "2026-12-13T13:00:00Z"
 
     def upgrade(self, spanner_client: SpannerClient) -> None:
-        """Adds incremental-diff columns and covering index to TimeSeries."""
+        """Adds incremental-diff columns and covering index to TimeSeries.
+
+        Args:
+            spanner_client: SpannerClient instance to execute DDL / DML.
+
+        Raises:
+            RuntimeError: If DDL execution fails.
+        """
         result = spanner_client.execute_ddl(
             [
                 _ADD_CONTENT_HASH_COLUMN_DDL,

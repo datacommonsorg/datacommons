@@ -557,12 +557,19 @@ variable "ingestion_preprocessing_job_machine_type" {
   description = "Optional GCE machine type for the pre-processing Cloud Batch VM (e.g. 'c4d-standard-384'). When empty, Cloud Batch auto-selects a machine type from cpu/memory (up to 128 vCPUs)."
   type        = string
   default     = ""
+  nullable    = false
 }
 
 variable "ingestion_preprocessing_job_boot_disk_size_gb" {
-  description = "Boot disk size in GiB for the pre-processing Cloud Batch VM when ingestion_preprocessing_job_machine_type is set."
+  description = "Boot disk size in GiB for the pre-processing Cloud Batch VM when ingestion_preprocessing_job_machine_type is set (uses hyperdisk-balanced for c3/c4 families, pd-balanced otherwise)."
   type        = number
   default     = 200
+  nullable    = false
+
+  validation {
+    condition     = var.ingestion_preprocessing_job_boot_disk_size_gb >= 10 && floor(var.ingestion_preprocessing_job_boot_disk_size_gb) == var.ingestion_preprocessing_job_boot_disk_size_gb
+    error_message = "The ingestion_preprocessing_job_boot_disk_size_gb must be an integer >= 10 GiB."
+  }
 }
 
 # =============================================================================
@@ -706,6 +713,7 @@ variable "ingestion_dataflow_autoscaling_algorithm" {
   description = "Dataflow worker autoscaling algorithm ('THROUGHPUT_BASED' or 'NONE'). Use 'NONE' for large bulk Spanner writes to prevent CPU-based scale-down during I/O-bound commits."
   type        = string
   default     = "THROUGHPUT_BASED"
+  nullable    = false
 
   validation {
     condition     = contains(["THROUGHPUT_BASED", "NONE"], var.ingestion_dataflow_autoscaling_algorithm)
@@ -717,6 +725,7 @@ variable "ingestion_dataflow_incremental_write" {
   description = "When true, Dataflow diffs incoming TimeSeries/Observation/Edge rows against Spanner (using Data Boost) and writes only changes instead of deleting and rewriting the provenance."
   type        = bool
   default     = false
+  nullable    = false
 }
 
 variable "skip_container_restarts" {
