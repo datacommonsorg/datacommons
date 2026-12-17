@@ -45,7 +45,7 @@ main:
               isBaseDc: 'false'
     - maybe_set_incremental_write:
         switch:
-          - condition: '$${default(map.get(input, "incrementalWrite"), ${dataflow_incremental_write}) in [true, "true", "TRUE"]}'
+          - condition: '$${text.to_lower(string(default(map.get(input, "incrementalWrite"), ${dataflow_incremental_write}))) == "true"}'
             assign:
               - launch_params.incrementalWrite: 'true'
     - validate_mode:
