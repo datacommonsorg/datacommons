@@ -168,7 +168,7 @@ def test_ingest_start_dry_run_without_wait_prints_the_view_hint(
 
     assert result.exit_code == 0, result.output
     assert (
-        "The ingestion summary will be ready shortly. "
+        "The pre-ingestion summary will be ready shortly. "
         "View it with: datacommons admin ingest view --workflow_id=exec-123"
     ) in result.output
     read.assert_not_called()

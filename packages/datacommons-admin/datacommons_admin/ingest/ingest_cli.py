@@ -104,7 +104,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     click.secho(execution_url, fg="blue", underline=True)
 
     click.echo(
-        "The ingestion summary will be ready shortly. "
+        "The pre-ingestion summary will be ready shortly. "
         f"View it with: datacommons admin ingest view --workflow_id={exec_id}"
     )
     if wait:
