@@ -43,6 +43,11 @@ main:
               stagingLocation: '$${temp_gcs_uri}'
               forceCombineNodes: 'true'
               isBaseDc: 'false'
+    - maybe_set_incremental_write:
+        switch:
+          - condition: '$${text.to_lower(string(default(map.get(input, "incrementalWrite"), ${dataflow_incremental_write}))) == "true"}'
+            assign:
+              - launch_params.incrementalWrite: 'true'
     - validate_mode:
         switch:
           - condition: '$${not(mode in ["INGEST", "DRY_RUN"])}'
@@ -479,9 +484,17 @@ launch_and_poll_dataflow:
               serviceAccountEmail: '${dataflow_service_account_email}'
               tempLocation: $${temp_gcs_uri}
               stagingLocation: $${temp_gcs_uri}
+%{ if dataflow_autoscaling_algorithm != "NONE" }
               maxWorkers: ${dataflow_max_workers}
+%{ endif }
               numWorkers: ${dataflow_num_workers}
               machineType: '${dataflow_worker_machine_type}'
+          - params_map: $${launch_params}
+%{ if dataflow_autoscaling_algorithm == "NONE" }
+    - inject_autoscaling_algorithm:
+        assign:
+          - params_map.autoscalingAlgorithm: "NONE"
+%{ endif }
 %{ if worker_ip_configuration != "WORKER_IP_UNSPECIFIED" }
     - inject_ip:
         assign:
@@ -502,7 +515,7 @@ launch_and_poll_dataflow:
             launchParameter:
               jobName: $${job_name}
               containerSpecGcsPath: $${template_path}
-              parameters: $${launch_params}
+              parameters: $${params_map}
               environment: $${env_map}
         result: launch_result
 
@@ -597,6 +610,15 @@ launch_and_poll_preprocessing_job:
             allocationPolicy:
               serviceAccount:
                 email: '${preprocessing_service_account_email}'
+%{ if preprocessing_machine_type != "" }
+              instances:
+                - policy:
+                    machineType: '${preprocessing_machine_type}'
+                    provisioningModel: STANDARD
+                    bootDisk:
+                      type: '${startswith(preprocessing_machine_type, "c4") || startswith(preprocessing_machine_type, "c3") ? "hyperdisk-balanced" : "pd-balanced"}'
+                      sizeGb: ${preprocessing_boot_disk_size_gb}
+%{ endif }
 %{ if worker_subnetwork != "" || vpc_network != "" || worker_ip_configuration == "WORKER_IP_PRIVATE" }
               network:
                 networkInterfaces:

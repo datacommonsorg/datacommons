@@ -117,10 +117,12 @@ variable "ingestion_config" {
     ingestion_artifacts_path = string
 
     # Preprocessing Job
-    preprocessing_job_image   = optional(string)
-    preprocessing_job_cpu     = string
-    preprocessing_job_memory  = string
-    preprocessing_job_timeout = string
+    preprocessing_job_image             = optional(string)
+    preprocessing_job_cpu               = string
+    preprocessing_job_memory            = string
+    preprocessing_job_timeout           = string
+    preprocessing_job_machine_type      = optional(string, "")
+    preprocessing_job_boot_disk_size_gb = optional(number, 200)
 
     # Postprocessing Job
     postprocessing_job_image   = optional(string)
@@ -142,6 +144,8 @@ variable "ingestion_config" {
     dataflow_max_workers                 = optional(number, 20)
     dataflow_num_workers                 = optional(number, 4)
     dataflow_worker_machine_type         = optional(string, "n2-standard-4")
+    dataflow_autoscaling_algorithm       = optional(string, "THROUGHPUT_BASED")
+    dataflow_incremental_write           = optional(bool, false)
 
     # Ingestion Lock Approaching Retention Alerts & Scheduler Prober
     enable_lock_retention_alerts       = optional(bool, false)

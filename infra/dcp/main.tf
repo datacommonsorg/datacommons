@@ -176,10 +176,12 @@ locals {
     ingestion_artifacts_path = trimsuffix(var.ingestion_artifacts_path, "/")
 
     # Preprocessing Job
-    preprocessing_job_image   = coalesce(var.ingestion_preprocessing_job_image, "gcr.io/datcom-ci/datacommons-data:${var.dcp_version}")
-    preprocessing_job_cpu     = var.ingestion_preprocessing_job_cpu
-    preprocessing_job_memory  = var.ingestion_preprocessing_job_memory
-    preprocessing_job_timeout = var.ingestion_preprocessing_job_timeout
+    preprocessing_job_image             = coalesce(var.ingestion_preprocessing_job_image, "gcr.io/datcom-ci/datacommons-data:${var.dcp_version}")
+    preprocessing_job_cpu               = var.ingestion_preprocessing_job_cpu
+    preprocessing_job_memory            = var.ingestion_preprocessing_job_memory
+    preprocessing_job_timeout           = var.ingestion_preprocessing_job_timeout
+    preprocessing_job_machine_type      = var.ingestion_preprocessing_job_machine_type
+    preprocessing_job_boot_disk_size_gb = var.ingestion_preprocessing_job_boot_disk_size_gb
 
     # Postprocessing Job
     postprocessing_job_image   = coalesce(var.ingestion_postprocessing_job_image, "gcr.io/datcom-ci/datacommons-aggregation-helper:${var.dcp_version}")
@@ -201,6 +203,8 @@ locals {
     dataflow_max_workers                 = var.ingestion_dataflow_max_workers
     dataflow_num_workers                 = var.ingestion_dataflow_num_workers
     dataflow_worker_machine_type         = var.ingestion_dataflow_worker_machine_type
+    dataflow_autoscaling_algorithm       = var.ingestion_dataflow_autoscaling_algorithm
+    dataflow_incremental_write           = var.ingestion_dataflow_incremental_write
 
     # Ingestion Lock Approaching Retention Alerts & Scheduler Prober
     enable_lock_retention_alerts       = var.ingestion_enable_lock_retention_alerts
