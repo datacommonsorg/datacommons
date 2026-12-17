@@ -1,0 +1,10 @@
+Node: dcid:TorontoBoroughsGroup
+typeOf: dcid:StatVarGroup
+name: "Toronto Boroughs"
+specializationOf: dcid:dc/g/Root
+
+Node: dcid:TorontoBoroughs
+typeOf: dcid:Provenance
+name: "Toronto Boroughs populations"
+source: dcid:dc/s/StatisticsCanada
+url: "https://madeupurl.com"

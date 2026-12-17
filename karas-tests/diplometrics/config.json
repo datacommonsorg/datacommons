@@ -1,0 +1,15 @@
+{
+  "inputFiles": [
+    {
+      "pattern": "*",
+      "provenance": "dcid:DiplomaticsDiplomaticRepresentation",
+      "columnMappings": {
+        "dcid:sendingCountry": "SendingCountry",
+        "dcid:destinationCountry": "DestinationCountry",
+        "dcid:variableMeasured": "Measure",
+        "dcid:observationDate": "Year",
+        "dcid:value": "Value"
+      }
+    }
+  ]
+}
