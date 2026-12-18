@@ -558,10 +558,65 @@ launch_and_poll_dataflow:
 launch_and_poll_preprocessing_job:
   params: [workflow_id, temp_gcs_uri, imports_arg, mode, region, project_id]
   steps:
+    - init_task_count:
+        assign:
+          - task_count: ${preprocessing_task_count}
+    - dispatch_preprocessing_mode:
+        switch:
+          - condition: '$${task_count > 1}'
+            steps:
+              - run_map_phase:
+                  call: submit_and_poll_preprocessing_batch_job
+                  args:
+                    workflow_id: '$${workflow_id}'
+                    temp_gcs_uri: '$${temp_gcs_uri}'
+                    imports_arg: '$${imports_arg}'
+                    mode: '$${mode}'
+                    region: '$${region}'
+                    project_id: '$${project_id}'
+                    task_count: '$${task_count}'
+                    phase: "map"
+                    job_suffix: "map-"
+                  result: map_status
+              - run_reduce_phase:
+                  call: submit_and_poll_preprocessing_batch_job
+                  args:
+                    workflow_id: '$${workflow_id}'
+                    temp_gcs_uri: '$${temp_gcs_uri}'
+                    imports_arg: '$${imports_arg}'
+                    mode: '$${mode}'
+                    region: '$${region}'
+                    project_id: '$${project_id}'
+                    task_count: '$${task_count}'
+                    phase: "reduce"
+                    job_suffix: "reduce-"
+                  result: reduce_status
+              - return_multivm_result:
+                  return: '$${reduce_status}'
+    - run_single_vm_preprocessing:
+        call: submit_and_poll_preprocessing_batch_job
+        args:
+          workflow_id: '$${workflow_id}'
+          temp_gcs_uri: '$${temp_gcs_uri}'
+          imports_arg: '$${imports_arg}'
+          mode: '$${mode}'
+          region: '$${region}'
+          project_id: '$${project_id}'
+          task_count: 1
+          phase: "all"
+          job_suffix: ""
+        result: exec_status
+    - return_preprocessing_result:
+        return: '$${exec_status}'
+
+submit_and_poll_preprocessing_batch_job:
+  params: [workflow_id, temp_gcs_uri, imports_arg, mode, region, project_id, task_count, phase, job_suffix]
+  steps:
     - init_args:
         assign:
-          - container_commands: '$${["--imports=" + imports_arg]}'
-          - batch_job_id: '$${"${clean_instance_name_prefix}prep-" + string(int(sys.now()))}'
+          - base_commands: '$${["--imports=" + imports_arg]}'
+          - container_commands: '$${if(phase == "all", base_commands, list.concat(base_commands, ["--phase=" + phase]))}'
+          - batch_job_id: '$${"${clean_instance_name_prefix}prep-" + job_suffix + string(int(sys.now()))}'
     - create_batch_job:
         call: googleapis.batch.v1.projects.locations.jobs.create
         args:
@@ -569,7 +624,8 @@ launch_and_poll_preprocessing_job:
           jobId: '$${batch_job_id}'
           body:
             taskGroups:
-              - taskCount: 1
+              - taskCount: '$${task_count}'
+                parallelism: '$${task_count}'
                 taskSpec:
                   computeResource:
                     cpuMilli: ${preprocessing_cpu}
@@ -614,10 +670,10 @@ launch_and_poll_preprocessing_job:
         call: poll_cloud_batch_job_execution
         args:
           job_name: '$${batch_res.name}'
-          error_prefix: "Preprocessing Cloud Batch job failed or was cancelled"
+          error_prefix: '$${"Preprocessing Cloud Batch job (" + phase + ") failed or was cancelled"}'
         result: exec_status
 
-    - return_preprocessing_result:
+    - return_batch_result:
         return: '$${exec_status}'
 
 poll_cloud_batch_job_execution:

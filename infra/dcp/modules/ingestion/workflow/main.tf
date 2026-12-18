@@ -41,6 +41,7 @@ resource "google_workflows_workflow" "ingestion_orchestrator" {
     preprocessing_cpu                    = var.preprocessing_config.cpu
     preprocessing_memory                 = var.preprocessing_config.memory
     preprocessing_timeout                = var.preprocessing_config.timeout
+    preprocessing_task_count             = coalesce(var.preprocessing_config.task_count, 1)
     preprocessing_service_account_email  = var.preprocessing_config.service_account_email
     spanner_instance_id                  = var.spanner_instance_id
     spanner_database_id                  = var.spanner_database_id
