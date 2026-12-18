@@ -156,7 +156,11 @@ def mock_job_session():
         mock_resp = MagicMock()
         mock_resp.ok = True
         mock_resp.json.return_value = {
-            "name": "projects/mock-proj/locations/us-central1/workflows/mock-workflow/executions/exec-123"
+            "name": "projects/mock-proj/locations/us-central1/workflows/mock-workflow/executions/exec-123",
+            "state": "ACTIVE",
+            "status": {
+                "currentSteps": [{"routine": "main", "step": "run_preprocessing"}]
+            },
         }
         mock_session_inst.request.return_value = mock_resp
         mock_session_cls.return_value = mock_session_inst

@@ -56,7 +56,12 @@ def _serve_workflows_api(session) -> None:
         if method == "POST":
             return started
         resp = MagicMock(ok=True, status_code=200)
-        resp.json.return_value = {"state": "ACTIVE"}
+        resp.json.return_value = {
+            "state": "ACTIVE",
+            "status": {
+                "currentSteps": [{"routine": "main", "step": "run_preprocessing"}]
+            },
+        }
         return resp
 
     session.request.side_effect = request
@@ -211,7 +216,7 @@ def test_ingest_start_with_wait_prints_the_report(
 
 
 @pytest.mark.usefixtures("mock_terraform_ingest")
-def test_ingest_start_without_wait_does_not_poll(
+def test_ingest_start_without_wait_does_not_poll_for_report(
     runner: CliRunner, mock_job_session
 ) -> None:
     with patch("datacommons_admin.ingest.report.read_report") as read:
@@ -220,7 +225,11 @@ def test_ingest_start_without_wait_does_not_poll(
     assert result.exit_code == 0, result.output
     assert _started_argument(mock_job_session)["mode"] == "INGEST"
     read.assert_not_called()
-    assert mock_job_session.request.call_count == 1
+    get_calls = [
+        c for c in mock_job_session.request.call_args_list if c.args[0] == "GET"
+    ]
+    assert len(get_calls) == 1
+    assert get_calls[0].args[1].endswith("?view=FULL")
 
 
 @pytest.mark.usefixtures("mock_terraform_ingest", "mock_job_session")
@@ -318,6 +327,15 @@ def test_ingest_start_allows_env_override_with_warning(
     assert result.exit_code == 0, result.output
     assert "Warning: DC_SKIP_VERSION_CHECK is set" in result.output
     assert len(_post_calls(mock_job_session)) == 1
+    assert _started_argument(mock_job_session) == {
+        "imports": ["oecd"],
+        "mode": "INGEST",
+        "skipVersionCheck": True,
+    }
+    get_calls = [
+        c for c in mock_job_session.request.call_args_list if c.args[0] == "GET"
+    ]
+    assert get_calls == []
 
 
 def test_ingest_view_and_show_config_remain_unblocked_on_version_mismatch(
@@ -374,3 +392,118 @@ def test_ingest_start_wait_surfaces_workflow_error_when_failed_without_report(
 
     assert result.exit_code != 0
     assert "Database schema is missing required migration." in result.output
+
+
+@pytest.mark.usefixtures("mock_terraform_ingest")
+def test_ingest_start_fails_in_terminal_when_verify_schema_fails(
+    runner: CliRunner, mock_job_session
+) -> None:
+    # Test: Startup schema check failure surfaced without --wait.
+    # Situation: Workflow fails in verify_schema with a migrate-db error payload.
+    # Expectation: CLI exits non-zero with the error and never prints success.
+    started = mock_job_session.request.return_value
+    responses = iter(
+        [
+            {
+                "state": "ACTIVE",
+                "status": {
+                    "currentSteps": [{"routine": "main", "step": "verify_schema"}]
+                },
+            },
+            {
+                "state": "FAILED",
+                "error": {
+                    "payload": "Database schema is missing required migration 2026-09-14T19:53:25Z. Run 'datacommons admin migrate-db' before starting ingestion.",
+                },
+            },
+        ]
+    )
+
+    def request(method, url, **kwargs):
+        if method == "POST":
+            return started
+        resp = MagicMock(ok=True, status_code=200)
+        resp.json.return_value = next(responses)
+        return resp
+
+    mock_job_session.request.side_effect = request
+    with patch("datacommons_admin.ingest.ingest_cli.time.sleep"):
+        result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code != 0
+    assert "datacommons admin migrate-db" in result.output
+    assert "Successfully started ingestion workflow!" not in result.output
+
+
+@pytest.mark.usefixtures("mock_terraform_ingest")
+def test_ingest_start_waits_for_verify_schema_step_to_advance(
+    runner: CliRunner, mock_job_session
+) -> None:
+    # Test: Startup schema polling waits until verify_schema completes.
+    # Situation: First poll is in verify_schema; second poll is in run_preprocessing.
+    # Expectation: CLI polls twice and then prints success.
+    started = mock_job_session.request.return_value
+    responses = iter(
+        [
+            {
+                "state": "ACTIVE",
+                "status": {
+                    "currentSteps": [{"routine": "main", "step": "verify_schema"}]
+                },
+            },
+            {
+                "state": "ACTIVE",
+                "status": {
+                    "currentSteps": [{"routine": "main", "step": "run_preprocessing"}]
+                },
+            },
+        ]
+    )
+
+    def request(method, url, **kwargs):
+        if method == "POST":
+            return started
+        resp = MagicMock(ok=True, status_code=200)
+        resp.json.return_value = next(responses)
+        return resp
+
+    mock_job_session.request.side_effect = request
+    with patch("datacommons_admin.ingest.ingest_cli.time.sleep") as mock_sleep:
+        result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code == 0, result.output
+    assert "Successfully started ingestion workflow!" in result.output
+    mock_sleep.assert_called_once()
+
+
+@pytest.mark.usefixtures("mock_terraform_ingest")
+def test_ingest_start_warns_on_verify_schema_timeout(
+    runner: CliRunner, mock_job_session
+) -> None:
+    # Test: Startup schema polling does not hang past timeout cap.
+    # Situation: Workflow stays in verify_schema until deadline expires.
+    # Expectation: Prints warning with console link and exits 0.
+    started = mock_job_session.request.return_value
+
+    def request(method, url, **kwargs):
+        if method == "POST":
+            return started
+        resp = MagicMock(ok=True, status_code=200)
+        resp.json.return_value = {
+            "state": "ACTIVE",
+            "status": {"currentSteps": [{"routine": "main", "step": "verify_schema"}]},
+        }
+        return resp
+
+    mock_job_session.request.side_effect = request
+    with (
+        patch(
+            "datacommons_admin.ingest.ingest_cli._SCHEMA_VERIFY_TIMEOUT_SECONDS", 0.0
+        ),
+        patch("datacommons_admin.ingest.ingest_cli.time.sleep"),
+    ):
+        result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code == 0, result.output
+    assert "Timed out waiting for startup schema verification" in result.output
+    assert "Successfully started ingestion workflow!" in result.output

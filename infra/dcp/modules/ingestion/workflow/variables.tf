@@ -222,6 +222,12 @@ variable "dataflow_worker_machine_type" {
   }
 }
 
+variable "required_schema_migration" {
+  type        = string
+  description = "UTC ISO-8601 timestamp of the latest required Spanner schema migration verified before ingestion starts. Enforced by unit tests against packages/datacommons-db/datacommons_db/migrations/migration_scripts/."
+  default     = "2026-09-14T19:53:25Z"
+}
+
 check "dataflow_workers_limits" {
   assert {
     condition     = var.dataflow_max_workers >= var.dataflow_num_workers

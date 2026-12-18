@@ -79,7 +79,11 @@ class IngestionJobClient:
         self.session = AuthorizedSession(creds)
 
     def start_workflow(
-        self, imports: str | None = None, mode: IngestionMode = IngestionMode.INGEST
+        self,
+        imports: str | None = None,
+        mode: IngestionMode = IngestionMode.INGEST,
+        *,
+        skip_version_check: bool = False,
     ) -> dict:
         """Starts an execution of the Cloud Workflow in the given `IngestionMode`."""
         if not self.full_workflow_name:
@@ -92,7 +96,10 @@ class IngestionJobClient:
             imports_list = [imp.strip() for imp in imports.split(",") if imp.strip()]
 
         # The workflow takes its argument as a JSON string.
-        argument = json.dumps({"imports": imports_list, "mode": mode.value})
+        payload: dict[str, object] = {"imports": imports_list, "mode": mode.value}
+        if skip_version_check:
+            payload["skipVersionCheck"] = True
+        argument = json.dumps(payload)
         url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions"
         return self._request("POST", url, {"argument": argument})
 

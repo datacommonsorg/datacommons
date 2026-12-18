@@ -14,6 +14,8 @@ main:
           # INGEST runs the whole pipeline. DRY_RUN stops after preprocessing,
           # before anything is locked or written to Spanner.
           - mode: '$${text.to_upper(default(map.get(input, "mode"), "INGEST"))}'
+          - skip_version_check: '$${default(map.get(input, "skipVersionCheck"), false)}'
+          - required_schema_migration: '${required_schema_migration}'
           - postprocessing_result: null
           - embedding_result: null
           - current_stage: "dataflow"
@@ -47,6 +49,40 @@ main:
         switch:
           - condition: '$${not(mode in ["INGEST", "DRY_RUN"])}'
             raise: '$${"Unsupported mode: " + mode + ". Expected INGEST or DRY_RUN."}'
+    - verify_schema:
+        switch:
+          - condition: '$${skip_version_check or required_schema_migration == ""}'
+            steps:
+              - log_skip_schema_check:
+                  call: sys.log
+                  args:
+                    severity: "WARNING"
+                    text: "Skipping Spanner schema verification (skipVersionCheck enabled or required_schema_migration unset)."
+          - condition: true
+            steps:
+              - call_verify_schema_api:
+                  try:
+                    call: http.post
+                    args:
+                      url: '${ingestion_helper_url}/database/schema/verify'
+                      auth:
+                        type: OIDC
+                      body:
+                        requiredMigration: '$${required_schema_migration}'
+                    result: schema_verify_res
+                  except:
+                    as: schema_err
+                    steps:
+                      - extract_schema_error:
+                          try:
+                            assign:
+                              - schema_err_msg: '$${schema_err.body.detail}'
+                          except:
+                            as: _extract_err
+                            assign:
+                              - schema_err_msg: '$${"Database schema verification failed (" + string(default(map.get(schema_err, "code"), "unknown")) + "). Run datacommons admin migrate-db before starting ingestion."}'
+                      - raise_schema_error:
+                          raise: '$${schema_err_msg}'
     - normalize_imports:
         switch:
           - condition: '$${default(map.get(input, "importList"), "") != ""}'

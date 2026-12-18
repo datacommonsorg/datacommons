@@ -51,6 +51,7 @@ resource "google_workflows_workflow" "ingestion_orchestrator" {
     dataflow_worker_machine_type         = var.dataflow_worker_machine_type
     enable_datacommons_services_restart  = var.enable_datacommons_services_restart
     datacommons_services_name            = var.datacommons_services_name
+    required_schema_migration            = var.required_schema_migration
   })
 }
 

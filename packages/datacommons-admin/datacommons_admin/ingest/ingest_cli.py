@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import re
+import time
 
 import click
 from rich.console import Console
@@ -21,11 +22,27 @@ from datacommons_admin.core.clients import IngestionJobClient, IngestionMode
 from datacommons_admin.core.clients.ingestion_job_client import format_workflow_error
 from datacommons_admin.core.terraform.models import TerraformOutputs
 from datacommons_admin.core.terraform.state import get_terraform_outputs
-from datacommons_admin.core.version_check import check_cli_matches_deployment
+from datacommons_admin.core.version_check import (
+    check_cli_matches_deployment,
+    should_skip_version_check,
+)
 from datacommons_admin.ingest import report as report_lib
 
 _EXECUTION_PATTERN = (
     r"projects/([^/]+)/locations/([^/]+)/workflows/([^/]+)/executions/([^/]+)"
+)
+_SCHEMA_VERIFY_TIMEOUT_SECONDS = 60.0
+_SCHEMA_VERIFY_POLL_INTERVAL_SECONDS = 1.5
+_STARTUP_VERIFY_STEPS = frozenset(
+    {
+        "init",
+        "validate_mode",
+        "verify_schema",
+        "log_skip_schema_check",
+        "call_verify_schema_api",
+        "extract_schema_error",
+        "raise_schema_error",
+    }
 )
 
 
@@ -63,6 +80,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
         fg="bright_black",
     )
     tf = get_terraform_outputs(state_params=ctx.obj or {})
+    skip_checks = should_skip_version_check()
     check_cli_matches_deployment(tf, command_hint="ingest start ...")
 
     click.secho(f"Found workflow: {tf.ingestion_workflow_name}", fg="green")
@@ -86,9 +104,10 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
     )
     # Returns the new execution resource right away, not the workflow's result.
     result = client.start_workflow(
-        imports=imports, mode=IngestionMode.DRY_RUN if dry_run else IngestionMode.INGEST
+        imports=imports,
+        mode=IngestionMode.DRY_RUN if dry_run else IngestionMode.INGEST,
+        skip_version_check=skip_checks,
     )
-    click.secho("Successfully started ingestion workflow!", fg="green", bold=True)
 
     # A successful start returns the execution name
     # projects/<project>/locations/<region>/workflows/<workflow>/executions/<id>.
@@ -101,6 +120,11 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
 
     exec_id = exec_match.group(4)
     execution_url = _execution_url(tf, exec_id)
+
+    if not skip_checks:
+        _wait_for_schema_verification(client, exec_id, execution_url)
+
+    click.secho("Successfully started ingestion workflow!", fg="green", bold=True)
     click.secho("Execution ID: ", fg="cyan", bold=True, nl=False)
     click.secho(exec_id, fg="green")
     click.secho("Execution console link: ", fg="cyan", bold=True, nl=False)
@@ -152,6 +176,63 @@ def _report_uri(tf: TerraformOutputs, execution_id: str) -> str:
     return report_lib.report_uri(
         tf.storage_artifacts_bucket_name, tf.ingestion_artifacts_path, execution_id
     )
+
+
+def _wait_for_schema_verification(
+    client: IngestionJobClient,
+    exec_id: str,
+    execution_url: str,
+    *,
+    timeout: float | None = None,
+    interval: float | None = None,
+) -> None:
+    """Polls workflow startup until `verify_schema` passes or fails.
+
+    Uses the Workflows Executions full view to inspect `status.currentSteps` so
+    schema errors surface directly in the terminal even without `--wait`.
+    """
+    resolved_timeout = _SCHEMA_VERIFY_TIMEOUT_SECONDS if timeout is None else timeout
+    resolved_interval = (
+        _SCHEMA_VERIFY_POLL_INTERVAL_SECONDS if interval is None else interval
+    )
+    click.secho("Verifying database schema...", fg="bright_black")
+    deadline = time.monotonic() + resolved_timeout
+    while True:
+        execution = client.get_workflow_execution(exec_id, full_view=True)
+        state = str(execution.get("state", "STATE_UNSPECIFIED"))
+        if state == "FAILED":
+            detail = (
+                format_workflow_error(execution)
+                or "Workflow failed during startup schema verification."
+            )
+            raise click.ClickException(
+                f"{detail}\nExecution console link: {execution_url}"
+            )
+        if state == "CANCELLED":
+            raise click.ClickException(
+                f"Ingestion workflow was cancelled during startup.\nExecution console link: {execution_url}"
+            )
+        if state == "SUCCEEDED":
+            return
+
+        status = execution.get("status")
+        current_steps = status.get("currentSteps") if isinstance(status, dict) else None
+        step_names = [
+            step["step"]
+            for step in (current_steps or [])
+            if isinstance(step, dict) and step.get("step")
+        ]
+        if step_names and any(step not in _STARTUP_VERIFY_STEPS for step in step_names):
+            return
+
+        if time.monotonic() >= deadline:
+            click.secho(
+                "Warning: Timed out waiting for startup schema verification. "
+                f"Monitor execution at: {execution_url}",
+                fg="yellow",
+            )
+            return
+        time.sleep(resolved_interval)
 
 
 def _wait_for_and_print_report(
