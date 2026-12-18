@@ -15,7 +15,7 @@ dependencies = [
   "google-cloud-storage>=2.13.0",
   "pyopenssl>=24.0.0",
   "rich>=13.7.0",
-  "datacommons-db==1.1.7",
+  "datacommons-db==1.2.0rc1",
 ]
 
 
