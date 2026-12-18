@@ -16,6 +16,7 @@ import click
 from datacommons_db.clients import ExecutionStatus, SpannerClient
 from datacommons_db.migrations import MigrationRunner
 
+from datacommons_admin import __version__
 from datacommons_admin.core.utils.ui_utils import _confirm
 
 
@@ -194,6 +195,20 @@ def _run_migrations(
         fg="bright_black",
     )
     runner = MigrationRunner(spanner_client=spanner_client)
+
+    # Fail fast if the database already has migrations newer than this CLI.
+    try:
+        unknown = runner.get_unknown_applied_migrations()
+    except Exception as e:
+        raise click.ClickException(f"Failed to check applied migrations: {e}") from e
+
+    if unknown:
+        unknown_list = ", ".join(unknown)
+        raise click.ClickException(
+            f"Database schema is newer than CLI v{__version__} "
+            f"({len(unknown)} unrecognized migration(s) applied: {unknown_list}).\n"
+            "Upgrade your CLI to match your deployment before running migrations."
+        )
 
     # Fetch pending migrations.
     try:

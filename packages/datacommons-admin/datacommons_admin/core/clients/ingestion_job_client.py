@@ -79,7 +79,11 @@ class IngestionJobClient:
         self.session = AuthorizedSession(creds)
 
     def start_workflow(
-        self, imports: str | None = None, mode: IngestionMode = IngestionMode.INGEST
+        self,
+        imports: str | None = None,
+        mode: IngestionMode = IngestionMode.INGEST,
+        *,
+        skip_version_check: bool = False,
     ) -> dict:
         """Starts an execution of the Cloud Workflow in the given `IngestionMode`."""
         if not self.full_workflow_name:
@@ -92,9 +96,21 @@ class IngestionJobClient:
             imports_list = [imp.strip() for imp in imports.split(",") if imp.strip()]
 
         # The workflow takes its argument as a JSON string.
-        argument = json.dumps({"imports": imports_list, "mode": mode.value})
+        payload: dict[str, object] = {"imports": imports_list, "mode": mode.value}
+        if skip_version_check:
+            payload["skipVersionCheck"] = True
+        argument = json.dumps(payload)
         url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions"
         return self._request("POST", url, {"argument": argument})
+
+    def get_workflow_execution(
+        self, execution_id: str, *, full_view: bool = False
+    ) -> dict:
+        """Returns the Cloud Workflows Execution resource for `execution_id`."""
+        url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions/{execution_id}"
+        if full_view:
+            url = f"{url}?view=FULL"
+        return self._request("GET", url)
 
     def get_workflow_execution_status(self, execution_id: str) -> str:
         """Returns the state of a workflow execution.
@@ -102,8 +118,7 @@ class IngestionJobClient:
         One of ACTIVE, QUEUED, SUCCEEDED, FAILED, CANCELLED, UNAVAILABLE or
         STATE_UNSPECIFIED (the `state` field of the Workflows Execution resource).
         """
-        url = f"https://workflowexecutions.googleapis.com/v1/{self.full_workflow_name}/executions/{execution_id}"
-        return self._request("GET", url)["state"]
+        return self.get_workflow_execution(execution_id)["state"]
 
     def _request(self, method: str, url: str, json_payload: dict | None = None) -> dict:
         """Calls a Workflows API and returns its JSON response."""
@@ -141,3 +156,15 @@ class IngestionJobClient:
             return response.json()
         except ValueError:
             return {"status": "success", "message": response.text}
+
+
+def format_workflow_error(execution: dict) -> str | None:
+    """Extracts a human-readable error message from a failed workflow execution."""
+    error = execution.get("error")
+    if not isinstance(error, dict):
+        return None
+    payload = str(error.get("payload") or "").strip()
+    context = str(error.get("context") or "").strip()
+    if payload and context and payload not in context:
+        return f"{payload} ({context})"
+    return payload or context or None
