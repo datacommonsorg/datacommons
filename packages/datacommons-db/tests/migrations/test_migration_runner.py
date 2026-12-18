@@ -351,6 +351,25 @@ def test_get_latest_applied_migration_with_records(mock_spanner_client):
     assert runner.get_latest_applied_migration() == "2026-08-17T12:00:00Z"
 
 
+def test_get_unknown_applied_migrations(mock_spanner_client):
+    m1 = DummyMigration("2026-08-17T10:00:00Z")
+    mock_spanner_client.table_exists.return_value = True
+    mock_spanner_client.execute_query.return_value = QueryResult(
+        status=ExecutionStatus.SUCCESS,
+        rows=[
+            ["2026-08-17T10:00:00Z"],
+            ["2026-09-14T19:53:25Z"],
+            ["2026-09-01T00:00:00Z"],
+        ],
+    )
+    runner = MigrationRunner(mock_spanner_client, migrations=[m1])
+
+    assert runner.get_unknown_applied_migrations() == [
+        "2026-09-01T00:00:00Z",
+        "2026-09-14T19:53:25Z",
+    ]
+
+
 def test_run_migrations_all_applied(mock_spanner_client):
     m1 = DummyMigration("2026-08-17T10:00:00Z")
     m2 = DummyMigration("2026-08-17T11:00:00Z")

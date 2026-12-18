@@ -18,8 +18,10 @@ import click
 from rich.console import Console
 
 from datacommons_admin.core.clients import IngestionJobClient, IngestionMode
+from datacommons_admin.core.clients.ingestion_job_client import format_workflow_error
 from datacommons_admin.core.terraform.models import TerraformOutputs
 from datacommons_admin.core.terraform.state import get_terraform_outputs
+from datacommons_admin.core.version_check import check_cli_matches_deployment
 from datacommons_admin.ingest import report as report_lib
 
 _EXECUTION_PATTERN = (
@@ -61,6 +63,7 @@ def start(ctx: click.Context, *, imports: str, dry_run: bool, wait: bool) -> Non
         fg="bright_black",
     )
     tf = get_terraform_outputs(state_params=ctx.obj or {})
+    check_cli_matches_deployment(tf, command_hint="ingest start ...")
 
     click.secho(f"Found workflow: {tf.ingestion_workflow_name}", fg="green")
     click.secho(
@@ -165,9 +168,17 @@ def _wait_for_and_print_report(
     """
     uri = _report_uri(tf, exec_id)
     click.secho(f"Waiting for the ingestion report at {uri}...", fg="bright_black")
+    last_execution: dict = {}
+
+    def _poll_state() -> str:
+        last_execution.clear()
+        last_execution.update(client.get_workflow_execution(exec_id))
+        return str(last_execution.get("state", "STATE_UNSPECIFIED"))
+
     found = report_lib.wait_for_report(
         uri,
-        lambda: client.get_workflow_execution_status(exec_id),
+        _poll_state,
+        get_error=lambda: format_workflow_error(last_execution),
         project_id=tf.project_id,
     )
     _print_report(ctx, found, uri, _execution_url(tf, exec_id))
