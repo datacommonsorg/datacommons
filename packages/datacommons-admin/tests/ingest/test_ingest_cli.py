@@ -258,3 +258,119 @@ def test_ingest_view_of_a_failed_run_exits_with_an_error(runner: CliRunner) -> N
 
     assert result.exit_code == 1
     assert "FAILURE" in result.output
+
+
+def _mock_tf_with_version(dcp_version: str | None) -> str:
+    outputs = {
+        "storage_artifacts_bucket_name": {"value": "mock-bucket"},
+        "ingestion_artifacts_path": {"value": "ingestion/internal"},
+        "ingestion_workflow_service_account_email": {"value": "mock-orch-sa@mock.com"},
+        "ingestion_service_url": {"value": "https://mock-helper"},
+        "project_id": {"value": "mock-proj"},
+        "region": {"value": "us-central1"},
+        "ingestion_workflow_name": {"value": "mock-workflow"},
+    }
+    if dcp_version is not None:
+        outputs["dcp_version"] = {"value": dcp_version}
+    return json.dumps(outputs)
+
+
+def test_ingest_start_blocks_on_version_mismatch_without_calling_workflows(
+    runner: CliRunner, mock_job_session
+) -> None:
+    # Test: Fail-fast CLI vs Terraform version check on ingest start.
+    # Situation: Deployed infrastructure is v1.0.0 while CLI is newer.
+    # Expectation: Exits non-zero with remediation and never calls Workflows API.
+    with (
+        patch(
+            "datacommons_admin.core.terraform.state.shutil.which",
+            return_value="terraform",
+        ),
+        patch(
+            "datacommons_admin.core.terraform.state.subprocess.run",
+            return_value=MagicMock(stdout=_mock_tf_with_version("1.0.0")),
+        ),
+    ):
+        result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code != 0
+    assert "Version mismatch:" in result.output
+    assert "uvx datacommons-cli==1.0.0 admin ingest start ..." in result.output
+    mock_job_session.request.assert_not_called()
+
+
+def test_ingest_start_allows_env_override_with_warning(
+    runner: CliRunner, mock_job_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DC_SKIP_VERSION_CHECK", "1")
+    with (
+        patch(
+            "datacommons_admin.core.terraform.state.shutil.which",
+            return_value="terraform",
+        ),
+        patch(
+            "datacommons_admin.core.terraform.state.subprocess.run",
+            return_value=MagicMock(stdout=_mock_tf_with_version("1.0.0")),
+        ),
+    ):
+        result = runner.invoke(admin, ["ingest", "start", "--imports", "oecd"])
+
+    assert result.exit_code == 0, result.output
+    assert "Warning: DC_SKIP_VERSION_CHECK is set" in result.output
+    assert len(_post_calls(mock_job_session)) == 1
+
+
+def test_ingest_view_and_show_config_remain_unblocked_on_version_mismatch(
+    runner: CliRunner,
+) -> None:
+    # Test: Read-only commands stay usable during an upgrade.
+    # Situation: Deployed Terraform state is v1.0.0 (mismatched with CLI).
+    # Expectation: Both ingest view and ingest show-config succeed.
+    with (
+        patch(
+            "datacommons_admin.core.terraform.state.shutil.which",
+            return_value="terraform",
+        ),
+        patch(
+            "datacommons_admin.core.terraform.state.subprocess.run",
+            return_value=MagicMock(stdout=_mock_tf_with_version("1.0.0")),
+        ),
+        patch("datacommons_admin.ingest.report.read_report", return_value=_REPORT),
+    ):
+        view_res = runner.invoke(admin, ["ingest", "view", "--workflow_id=exec-123"])
+        cfg_res = runner.invoke(admin, ["ingest", "show-config"])
+
+    assert view_res.exit_code == 0, view_res.output
+    assert cfg_res.exit_code == 0, cfg_res.output
+
+
+@pytest.mark.usefixtures("mock_terraform_ingest")
+def test_ingest_start_wait_surfaces_workflow_error_when_failed_without_report(
+    runner: CliRunner, mock_job_session
+) -> None:
+    # Test: Workflow error surfacing on ingest start --wait.
+    # Situation: Execution transitions to FAILED before writing a report.
+    # Expectation: CLI surfaces the workflow error payload in the terminal.
+    started = mock_job_session.request.return_value
+
+    def request(method, url, **kwargs):
+        if method == "POST":
+            return started
+        resp = MagicMock(ok=True, status_code=200)
+        resp.json.return_value = {
+            "state": "FAILED",
+            "error": {
+                "payload": "Database schema is missing required migration.",
+                "context": "in step verify_schema",
+            },
+        }
+        return resp
+
+    mock_job_session.request.side_effect = request
+    with patch("datacommons_admin.ingest.report.read_report", return_value=None):
+        result = runner.invoke(
+            admin, ["ingest", "start", "--imports", "oecd", "--wait"]
+        )
+
+    assert result.exit_code != 0
+    assert "Database schema is missing required migration." in result.output

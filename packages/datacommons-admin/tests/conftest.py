@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
+from datacommons_admin import __version__
 
 
 @pytest.fixture
@@ -41,6 +42,7 @@ def mock_tf_output_spanner() -> str:
         '"spanner_instance_id": {"value": "mock-instance"}, '
         '"spanner_database_id": {"value": "mock-db"}, '
         '"ingestion_workflow_name": {"value": "mock-workflow"}, '
+        f'"dcp_version": {{"value": "{__version__}"}}, '
         '"region": {"value": "us-central1"}, '
         '"project_id": {"value": "mock-proj"}}'
     )
@@ -54,6 +56,7 @@ def mock_tf_output_ingest() -> str:
         '"ingestion_artifacts_path": {"value": "ingestion/internal"}, '
         '"ingestion_workflow_service_account_email": {"value": "mock-orch-sa@mock.com"}, '
         '"ingestion_service_url": {"value": "https://mock-helper"}, '
+        f'"dcp_version": {{"value": "{__version__}"}}, '
         '"project_id": {"value": "mock-proj"}, '
         '"region": {"value": "us-central1"}, '
         '"ingestion_workflow_name": {"value": "mock-workflow"}}'

@@ -59,6 +59,7 @@ def wait_for_report(
     uri: str,
     get_state: Callable[[], str],
     *,
+    get_error: Callable[[], str | None] | None = None,
     project_id: str | None = None,
     timeout: float = WAIT_TIMEOUT_SECONDS,
     interval: float = 15,
@@ -79,9 +80,13 @@ def wait_for_report(
         if report is not None:
             return report
         if state in _DONE_STATES:
-            raise click.ClickException(
-                f"The workflow execution is {state} and wrote no report at {uri}."
+            error_detail = (
+                get_error() if (state == "FAILED" and get_error is not None) else None
             )
+            msg = f"The workflow execution is {state} and wrote no report at {uri}."
+            if error_detail:
+                msg = f"{msg}\nWorkflow error: {error_detail}"
+            raise click.ClickException(msg)
         if time.monotonic() >= deadline:
             raise click.ClickException(
                 f"Timed out after {timeout / 60:.0f} minutes waiting for the "

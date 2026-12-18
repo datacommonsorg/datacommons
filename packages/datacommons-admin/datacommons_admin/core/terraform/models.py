@@ -47,6 +47,13 @@ class TerraformOutputs:
     storage_artifacts_bucket_name: str | None = None
     # Optional for the same reason: only the ingestion report commands read it.
     ingestion_artifacts_path: str | None = None
+    # Version and artifact outputs (optional for backwards compatibility with older states).
+    dcp_version: str | None = None
+    datacommons_services_image: str | None = None
+    ingestion_helper_image: str | None = None
+    ingestion_preprocessing_image: str | None = None
+    ingestion_postprocessing_image: str | None = None
+    ingestion_dataflow_template_gcs_path: str | None = None
 
     @classmethod
     def from_state_outputs(cls, raw_outputs: dict[str, Any]) -> "TerraformOutputs":
