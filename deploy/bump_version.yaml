@@ -1,6 +1,6 @@
 steps:
   # 1. Optionally tag release artifacts if promoting from a verified release candidate
-  - name: 'google/cloud-sdk:slim'
+  - name: 'gcr.io/google.com/cloudsdktool/google-cloud-cli:alpine'
     id: 'promote-release-artifacts'
     entrypoint: 'bash'
     env:
@@ -12,7 +12,8 @@ steps:
         set -eo pipefail
         if [ -n "$$PROMOTED_CANDIDATE_TAG" ]; then
           echo "Promoting release artifacts from candidate '$$PROMOTED_CANDIDATE_TAG' to target '$$NEW_VERSION'..."
-          python3 deploy/scripts/tag_release_artifacts.py \
+          PYTHON_BIN="$(command -v python3 || gcloud info --format='value(basic.python_location)')"
+          "$$PYTHON_BIN" deploy/scripts/tag_release_artifacts.py \
             --target-tag "$$NEW_VERSION" \
             --default-source-tag "$$PROMOTED_CANDIDATE_TAG"
         else

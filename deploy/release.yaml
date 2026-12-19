@@ -14,13 +14,17 @@
 
 steps:
   # 1. Validate version consistency across local manifests and remote release artifacts
-  - name: 'google/cloud-sdk:slim'
+  - name: 'gcr.io/google.com/cloudsdktool/google-cloud-cli:alpine'
     id: 'validate-release-version'
-    entrypoint: 'python3'
+    entrypoint: 'bash'
+    env:
+      - 'TAG_NAME=$TAG_NAME'
     args:
-      - 'deploy/scripts/validate_release_version.py'
-      - '$TAG_NAME'
-      - '--check-remote-artifacts'
+      - '-c'
+      - |
+        set -eo pipefail
+        PYTHON_BIN="$(command -v python3 || gcloud info --format='value(basic.python_location)')"
+        "$$PYTHON_BIN" deploy/scripts/validate_release_version.py "$$TAG_NAME" --check-remote-artifacts
 
   # 2. Build and publish all Python packages to PyPI
   - name: 'ghcr.io/astral-sh/uv:python3.12-trixie-slim'
