@@ -31,7 +31,8 @@ ARTIFACTS MANAGED:
 
 NOTE ON INTENTIONAL SELF-CONTAINMENT:
   This script is intentionally self-contained using only the Python standard library
-  so that it can run reliably inside minimal Cloud Build builders (e.g. google/cloud-sdk:slim)
+  so that it can run reliably inside minimal Cloud Build builders
+  (e.g. gcr.io/google.com/cloudsdktool/google-cloud-cli:alpine)
   without PYTHONPATH configuration or external PyPI dependencies.
 
 USAGE EXAMPLES:
