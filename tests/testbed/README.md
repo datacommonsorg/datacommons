@@ -30,7 +30,7 @@ All lifecycle operations are managed using `./tests/testbed/fetch_terraform_stat
    gcloud auth application-default login
    ```
 
-2. **Terraform (`>= 1.5.0`)** installed:
+2. **Terraform (`>= 1.7.0`)** installed:
    ```bash
    terraform -version
    ```
