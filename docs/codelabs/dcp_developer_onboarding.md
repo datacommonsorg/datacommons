@@ -34,7 +34,7 @@ Verify the installation:
 uv --version
 ```
 
-### 2. Install HashiCorp Terraform (v1.5+)
+### 2. Install HashiCorp Terraform (v1.7+)
 Terraform is an Infrastructure as Code (IaC) tool that manages cloud resources declaratively.
 * **macOS (Homebrew)**:
   ```bash
