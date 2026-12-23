@@ -3,18 +3,19 @@
     {
       "pattern": "Alaska_hospital_entities.csv",
       "importType": "entities",
-      "rowEntityType": "Hospital",
-      "idColumn": "facility_id",
-      "entityColumns": [
-        "City",
-        "zip"
-      ],
-      "provenance": "dcid:UnplannedHospitalVisits"
+      "provenance": "dcid:UnplannedHospitalVisits",
+      "columnMappings": {
+         "dcid:dcid": "facility_id",
+         "dcid:typeOf": "type",
+         "dcid:name": "name",
+         "dcid:address": "address",
+         "dcid:city": "city",
+         "dcid:postalCode": "zip"
+      }
     },
     {
       "pattern": "{unplanned_hospital_visits.csv,schema.mcf}",
       "importType": "observations",
-      "entityType": "Hospital",
       "provenance": "dcid:UnplannedHospitalVisits",
       "columnMappings": {
         "dcid:observationAbout": "entity",
