@@ -57,7 +57,7 @@ typeOf: schema:Property
 name: "sum"
 rangeIncludes: dcs:Sum
 
-Node: dcid:Total_Duration_UnplannedHospitalStay_ReturnPatients_HeartAttack
+Node: dcid:Sum_Duration_UnplannedHospitalStay_ReturnPatients_HeartAttack
 typeOf: dcs:StatisticalVariable
 name: "Excess days in acute care by return patients"
 description: "Total number of days spent in acute care as unplanned visits by return heart attack patients"
@@ -69,7 +69,7 @@ constraintProperties: dcid:medicalCondition
 medicalCondition: dcid:HeartAttack
 memberOf: dcid:AlaskaHospitals
 
-Node: dcid:Total_Duration_UnplannedHospitalStay_ReturnPatients_HeartFailure
+Node: dcid:Sum_Duration_UnplannedHospitalStay_ReturnPatients_HeartFailure
 typeOf: dcs:StatisticalVariable
 name: "Excess days in acute care by return patients"
 description: "Total number of days spent in acute care as unplanned visits by return heart failure patients"
@@ -81,7 +81,7 @@ constraintProperties: dcid:medicalCondition
 medicalCondition: dcid:HeartFailure
 memberOf: dcid:AlaskaHospitals
 
-Node: dcid:Total_Days_UnplannedHospitalStay_ReturnPatients_Pneumonia
+Node: dcid:Sum_Duration_UnplannedHospitalStay_ReturnPatients_Pneumonia
 typeOf: dcs:StatisticalVariable
 name: "Excess days in acute care by return patients"
 description: "Total number of days spent in acute care as unplanned visits by return pneumonia patients"
