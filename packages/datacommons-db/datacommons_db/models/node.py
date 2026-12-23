@@ -15,8 +15,7 @@
 # models.py
 import sqlalchemy as sa
 from sqlalchemy.orm import relationship
-from sqlalchemy.schema import FetchedValue
-from sqlalchemy.types import ARRAY, LargeBinary, String, Text
+from sqlalchemy.types import ARRAY
 
 from datacommons_db.models.base import Base
 
@@ -53,5 +52,6 @@ class NodeRecord(Base):
         cascade="all, delete-orphan",
     )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
+        """Return a string representation of the node record."""
         return f"<NodeRecord(subject_id='{self.subject_id}', name='{self.name}')>"

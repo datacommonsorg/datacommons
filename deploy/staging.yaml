@@ -63,7 +63,7 @@ steps:
         fi
 
   # 2. Cross-tag container images and stage Dataflow Flex Template JSON
-  - name: 'google/cloud-sdk:slim'
+  - name: 'gcr.io/google.com/cloudsdktool/google-cloud-cli:alpine'
     id: 'tag-release-artifacts'
     entrypoint: 'bash'
     env:
@@ -93,7 +93,8 @@ steps:
           [ -n "$$DATAFLOW_IMAGE_TAG" ] && args+=(--dataflow-image-tag "$$DATAFLOW_IMAGE_TAG")
           [ -n "$$ROLLBACK_TEMPLATE_TAG" ] && args+=(--rollback-template-tag "$$ROLLBACK_TEMPLATE_TAG")
           [ -n "$$ROLLBACK_IMAGE_TAG" ] && args+=(--rollback-image-tag "$$ROLLBACK_IMAGE_TAG")
-          python3 deploy/scripts/tag_release_artifacts.py "$${args[@]}"
+          PYTHON_BIN="$(command -v python3 || gcloud info --format='value(basic.python_location)')"
+          "$$PYTHON_BIN" deploy/scripts/tag_release_artifacts.py "$${args[@]}"
         else
           echo "No artifact source tags provided; skipping container image and Dataflow template tagging."
         fi

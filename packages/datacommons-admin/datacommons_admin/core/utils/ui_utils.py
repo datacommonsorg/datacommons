@@ -12,10 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import Any
+
 import click
 
 
-def _log_resolved_value(label: str, value: str, is_default: bool, indent: int = 2):
+def _log_resolved_value(
+    label: str, value: str, *, is_default: bool, indent: int = 2
+) -> None:
     """Logs a value with a bullet if default, or a green checkmark if from flag."""
     prefix = " " * indent
     padded_label = label.ljust(12)
@@ -26,14 +30,14 @@ def _log_resolved_value(label: str, value: str, is_default: bool, indent: int = 
         click.echo(f" {padded_label}: {value} (from flag)")
 
 
-def _prompt(text: str, indent: int = 2, **kwargs):
+def _prompt(text: str, indent: int = 2, **kwargs: Any) -> Any:  # noqa: ANN401
     """Prints the cyan [?] prompt symbol and calls click.prompt."""
     click.secho(" " * indent + "[?]", fg="cyan", bold=True, nl=False)
     prompt_text = text if text.startswith(" ") else f" {text}"
     return click.prompt(prompt_text, **kwargs)
 
 
-def _confirm(text: str, indent: int = 2, **kwargs):
+def _confirm(text: str, indent: int = 2, **kwargs: Any) -> bool:  # noqa: ANN401
     """Prints the cyan [?] prompt symbol and calls click.confirm."""
     click.secho(" " * indent + "[?]", fg="cyan", bold=True, nl=False)
     prompt_text = text if text.startswith(" ") else f" {text}"

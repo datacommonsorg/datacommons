@@ -226,3 +226,26 @@ def test_resolve_remote_state_gcs_uri() -> None:
         _resolve_remote_state_gcs_uri(project_id="my-proj", instance_name="my-inst")
         == "gs://tf-state-my-inst-my-proj/terraform/state/my-inst/default.tfstate"
     )
+
+
+@patch("google.cloud.storage.Client")
+def test_get_terraform_outputs_reads_state_params(
+    mock_storage_client: MagicMock, mock_tf_output_spanner: str
+) -> None:
+    mock_blob = mock_storage_client.return_value.bucket.return_value.blob.return_value
+    mock_blob.download_as_text.return_value = (
+        f'{{"version": 4, "outputs": {mock_tf_output_spanner}}}'
+    )
+
+    tf = get_terraform_outputs(
+        state_params={
+            "project_id": "mock-project",
+            "instance_name": "mock-instance",
+            "tf_state_location": None,
+        }
+    )
+
+    assert tf.project_id == "mock-proj"
+    mock_storage_client.return_value.bucket.assert_called_once_with(
+        "tf-state-mock-instance-mock-project"
+    )

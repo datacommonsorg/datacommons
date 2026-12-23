@@ -16,10 +16,11 @@ import os
 
 import click
 from datacommons_admin.admin_cli import admin as admin_cli
+
 from . import __version__
 
 
-def get_logo_color():
+def get_logo_color() -> tuple[int, int, int] | int | str:
     """Determine the best logo color based on terminal capabilities"""
     colorterm = os.environ.get("COLORTERM", "").lower()
     if colorterm in ("truecolor", "24bit"):
@@ -35,7 +36,11 @@ def get_logo_color():
 class CustomGroup(click.Group):
     """Custom click.Group to preserve logo formatting and newlines in help text"""
 
-    def format_help_text(self, ctx, formatter):
+    def format_help_text(
+        self,
+        ctx: click.Context,  # noqa: ARG002
+        formatter: click.HelpFormatter,
+    ) -> None:
         if self.help:
             formatter.write_paragraph()
             with formatter.indentation():
@@ -63,9 +68,8 @@ def cli_help() -> str:
 
 @click.group(cls=CustomGroup, help=cli_help())
 @click.version_option(version=__version__, prog_name="Data Commons CLI")
-def cli():
+def cli() -> None:
     """Data Commons CLI"""
-    pass
 
 
 # Add admin CLI commands to the main CLI

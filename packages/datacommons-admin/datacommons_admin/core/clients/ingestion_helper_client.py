@@ -12,11 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from urllib.parse import urlparse
+
 import click
 import google.auth
 import requests
 from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2 import id_token
+
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 class IngestionHelperClient:
@@ -30,7 +34,11 @@ class IngestionHelperClient:
         # Bypass GCP authentication for local development and emulated runs (e.g. Docker Compose).
         # This allows offline development and local integration testing without throwing
         # GCP credential discovery/signing errors or requiring active internet access.
-        if "localhost" in self.base_url or "127.0.0.1" in self.base_url:
+        parsed_url = urlparse(self.base_url)
+        if (
+            parsed_url.scheme in {"http", "https"}
+            and parsed_url.hostname in _LOCAL_HOSTS
+        ):
             self.session = requests.Session()
             return
 

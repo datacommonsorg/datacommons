@@ -15,9 +15,13 @@
 from datacommons_admin.core.clients.ingestion_helper_client import (
     IngestionHelperClient,
 )
-from datacommons_admin.core.clients.ingestion_job_client import IngestionJobClient
+from datacommons_admin.core.clients.ingestion_job_client import (
+    IngestionJobClient,
+    IngestionMode,
+)
 
 __all__ = [
     "IngestionHelperClient",
     "IngestionJobClient",
+    "IngestionMode",
 ]

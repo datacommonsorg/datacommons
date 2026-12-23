@@ -17,8 +17,6 @@ import logging
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from datacommons_db.models.base import Base
-
 logger = logging.getLogger(__name__)
 
 
@@ -65,7 +63,7 @@ def get_engine(project_id: str, instance_id: str, database_name: str) -> Engine:
     )
 
 
-def create_property_graph(engine: Engine):
+def create_property_graph(engine: Engine) -> None:
     """Create the Property Graph schema in the database.
 
     Args:

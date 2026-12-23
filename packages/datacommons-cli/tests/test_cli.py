@@ -13,7 +13,7 @@
 # limitations under the License.
 
 from click.testing import CliRunner
-from datacommons_cli.cli import cli, __version__
+from datacommons_cli.cli import __version__, cli
 
 
 def test_cli_version() -> None:

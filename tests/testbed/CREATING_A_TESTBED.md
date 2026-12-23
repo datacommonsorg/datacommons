@@ -8,7 +8,7 @@ has no `create` command, and `push-config` refuses to create a missing secret
 ("*Please ensure the testbed secret has been initialized by an administrator*").
 Provisioning is done with the Data Commons CLI.
 
-Prerequisites: `gcloud` authenticated against `datcom-dcp`, Terraform `>= 1.5.0`,
+Prerequisites: `gcloud` authenticated against `datcom-dcp`, Terraform `>= 1.7.0`,
 and a DC API key from <https://apikeys.datacommons.org>.
 
 ```bash
@@ -18,8 +18,7 @@ cd tests/testbed/workspaces
 
 uv run datacommons admin init \
   --project-id datcom-dcp \
-  --instance-name testbed-3 \
-  --dc-api-key "YOUR_DC_API_KEY"
+  --instance-name testbed-3
 
 # Move into the scaffolded instance workspace:
 cd testbed-3

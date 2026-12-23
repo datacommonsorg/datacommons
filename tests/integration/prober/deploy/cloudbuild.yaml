@@ -29,7 +29,9 @@ steps:
         fi
         docker pull ${_REGISTRY_BASE}/${_IMAGE_NAME}:latest || true
         docker build \
+          --pull \
           --build-arg COMMIT_SHA=${_COMMIT_SHA} \
+          --build-arg OS_PATCH_DATE="$(date -u +%Y-%m-%d)" \
           --cache-from ${_REGISTRY_BASE}/${_IMAGE_NAME}:latest \
           -t ${_REGISTRY_BASE}/${_IMAGE_NAME}:${_TAG} \
           -t ${_REGISTRY_BASE}/${_IMAGE_NAME}:${_VERSION} \

@@ -215,8 +215,17 @@ def get_terraform_outputs(
     project_id: str | None = None,
     instance_name: str | None = None,
     tf_state_location: str | None = None,
+    state_params: dict[str, str | None] | None = None,
 ) -> TerraformOutputs:
-    """Fetches, parses, and validates deployment outputs into an immutable TerraformOutputs dataclass."""
+    """Fetches, parses, and validates deployment outputs into an immutable TerraformOutputs dataclass.
+
+    `state_params` is the admin CLI's `ctx.obj` dict with the same three keys.
+    If given, it is used in place of the separate state arguments.
+    """
+    if state_params is not None:
+        project_id = state_params.get("project_id")
+        instance_name = state_params.get("instance_name")
+        tf_state_location = state_params.get("tf_state_location")
     gcs_uri = _resolve_remote_state_gcs_uri(
         project_id=project_id,
         instance_name=instance_name,

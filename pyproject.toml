@@ -31,10 +31,10 @@ lint = [
 ]
 test = [
     "pytest>=9.0.3",
+    "pytest-cov==7.1.0",
+    "diff-cover==11.0.0",
     "datacommons-client>=2.1.6",
-    "datacommons-api",
     "datacommons-db",
-    "datacommons-schema",
     "datacommons-admin",
     "google-cloud-spanner>=3.40.0",
     "google-cloud-storage>=2.14.0",
@@ -49,31 +49,44 @@ Documentation = "https://github.com/datacommonsorg/datacommons#readme"
 Issues = "https://github.com/datacommonsorg/datacommons/issues"
 Source = "https://github.com/datacommonsorg/datacommons"
 
+[tool.uv]
+# Minimum versions for transitive dependencies with known CVEs. Without these,
+# `uv sync` / `uv run` reinstall the locked vulnerable versions.
+constraint-dependencies = [
+  "virtualenv>=21.7.12",  # CVE-2026-102930 (via pre-commit)
+]
+
 [tool.uv.sources]
-datacommons-api = { workspace = true }
 datacommons-db = { workspace = true }
-datacommons-schema = { workspace = true }
 datacommons-cli = { workspace = true }
 datacommons-admin = { workspace = true }
 datacommons-devtools = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "packages/*",
+    "packages/datacommons-admin",
+    "packages/datacommons-cli",
+    "packages/datacommons-db",
+    "packages/datacommons-devtools",
 ]
 
 [tool.coverage.run]
-source = ["datacommons"]
+# source_dirs (coverage.py >= 7.10) keeps repo-root-relative `packages/...` paths
+# in coverage.xml; `source` strips `packages/`, which breaks Codacy file matching.
+source_dirs = ["packages"]
+omit = ["*/tests/*"]
 branch = true
+relative_files = true
 
 [tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
+# [report] option in coverage.py: workspace members have no top-level __init__.py,
+# so this lets coverage find unimported files.
+include_namespace_packages = true
+exclude_also = [
     "def __repr__",
     "if __name__ == .__main__.:",
     "raise NotImplementedError",
     "if TYPE_CHECKING:",
-    "pass",
     "@abstractmethod",
 ]
 
@@ -81,7 +94,6 @@ exclude_lines = [
 # Visit https://docs.astral.sh/ruff/rules/ for detailed rule descriptions.
 extend-select = [
   "ERA",  # removes commented-out code from Python files.
-  "FAST", # linting FastAPI specifics
   "YTT",  # Flake8 checks for misuse of `sys.version` or `sys.version_info`
   "ANN",  # Flake8 Type Annotation Checks
   "S",    # Automated security testing with bandit and flake8.
@@ -185,7 +197,10 @@ version = {file = "VERSION"}
 
 [tool.pytest.ini_options]
 pythonpath = [".", "deploy/scripts", "infra/dcp/scripts"]
-testpaths = ["packages", "deploy/scripts/tests"]
+testpaths = ["packages", "deploy/scripts/tests", "tests/integration/unit_tests"]
+# importlib mode lets the repo's several "tests/" directories coexist without
+# module-name collisions (e.g. multiple "tests.conftest" modules).
+addopts = ["--import-mode=importlib"]
 markers = [
     "cloud_only: mark test or class to run only against live GCP cloud targets.",
 ]
