@@ -80,6 +80,11 @@ output "project_id" {
   value       = var.project_id
 }
 
+output "dcp_version" {
+  description = "The version of the Data Commons Platform configured for this deployment"
+  value       = var.dcp_version
+}
+
 output "region" {
   description = "The GCP region where resources are deployed"
   value       = var.region

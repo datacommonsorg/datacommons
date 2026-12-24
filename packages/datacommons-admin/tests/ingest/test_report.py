@@ -56,3 +56,18 @@ def test_wait_for_report_times_out() -> None:
         pytest.raises(click.ClickException, match="Timed out"),
     ):
         report.wait_for_report(_URI, lambda: "ACTIVE", timeout=0)
+
+
+def test_wait_for_report_includes_workflow_error_on_failure() -> None:
+    with (
+        patch.object(report, "read_report", return_value=None),
+        pytest.raises(
+            click.ClickException,
+            match="Workflow error: Missing migration 2026-09-14T19:53:25Z",
+        ),
+    ):
+        report.wait_for_report(
+            _URI,
+            lambda: "FAILED",
+            get_error=lambda: "Missing migration 2026-09-14T19:53:25Z",
+        )

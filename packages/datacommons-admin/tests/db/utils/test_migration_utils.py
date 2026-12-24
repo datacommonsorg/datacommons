@@ -38,6 +38,7 @@ def mock_migration_setup():
         mock_setup.return_value = mock_client
 
         mock_runner = MagicMock()
+        mock_runner.get_unknown_applied_migrations.return_value = []
         mock_runner_cls.return_value = mock_runner
 
         yield mock_client, mock_runner
@@ -265,3 +266,66 @@ def test_initialize_database_failure_raises(
     result = runner.invoke(admin, ["init-db"])
     assert result.exit_code != 0
     assert "Failed to initialize baseline schema: Spanner syntax error" in result.output
+
+
+def test_migrate_db_fails_on_unknown_newer_migrations(
+    mock_migration_setup: tuple[MagicMock, MagicMock],
+    runner: CliRunner,
+) -> None:
+    # Test: Older CLI running migrate-db against a newer database schema.
+    # Situation: SchemaMigrations contains a timestamp unrecognized by this CLI.
+    # Expectation: Fails fast with upgrade guidance instead of reporting up-to-date.
+    mock_client, mock_runner = mock_migration_setup
+    mock_runner.get_unknown_applied_migrations.return_value = ["2026-10-01T00:00:00Z"]
+
+    result = runner.invoke(admin, ["migrate-db"])
+    assert result.exit_code != 0
+    assert "Database schema is newer than CLI" in result.output
+    assert "2026-10-01T00:00:00Z" in result.output
+    mock_client.acquire_lock.assert_not_called()
+    mock_runner.get_pending_migrations.assert_not_called()
+
+
+def test_migrate_db_reminds_to_apply_terraform_when_infra_behind(
+    runner: CliRunner,
+) -> None:
+    # Test: Normal upgrade path (migrate-db before terraform apply).
+    # Situation: Deployed Terraform output is 1.0.0 while CLI is newer.
+    # Expectation: Prints reminder to finish with terraform init -upgrade && terraform apply.
+    older_tf = (
+        '{"ingestion_service_url": {"value": "https://mock-helper"}, '
+        '"ingestion_workflow_service_account_email": {"value": "mock-orch-sa@mock.com"}, '
+        '"spanner_instance_id": {"value": "mock-instance"}, '
+        '"spanner_database_id": {"value": "mock-db"}, '
+        '"ingestion_workflow_name": {"value": "mock-workflow"}, '
+        '"dcp_version": {"value": "1.0.0"}, '
+        '"region": {"value": "us-central1"}, '
+        '"project_id": {"value": "mock-proj"}}'
+    )
+    with (
+        patch(
+            "datacommons_admin.core.terraform.state.shutil.which",
+            return_value="terraform",
+        ),
+        patch("datacommons_admin.core.terraform.state.subprocess.run") as mock_run,
+        patch("datacommons_admin.db.db_cli.SpannerClient") as mock_spanner_cls,
+        patch(
+            "datacommons_admin.db.utils.migration_utils.MigrationRunner"
+        ) as mock_runner_cls,
+    ):
+        mock_run.return_value = MagicMock(stdout=older_tf)
+        mock_spanner_cls.return_value = MagicMock(
+            project_id="mock-proj",
+            instance_id="mock-instance",
+            database_id="mock-db",
+        )
+        mock_runner = MagicMock()
+        mock_runner.get_unknown_applied_migrations.return_value = []
+        mock_runner.get_pending_migrations.return_value = []
+        mock_runner_cls.return_value = mock_runner
+
+        result = runner.invoke(admin, ["migrate-db"])
+
+    assert result.exit_code == 0, result.output
+    assert "still on v1.0.0" in result.output
+    assert "terraform init -upgrade && terraform apply" in result.output
