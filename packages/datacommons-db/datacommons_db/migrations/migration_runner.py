@@ -156,6 +156,19 @@ class MigrationRunner:
             applied_migrations.add(str(row[0]))
         return applied_migrations
 
+    def get_unknown_applied_migrations(self) -> list[str]:
+        """Return applied migration timestamps not recognized by this codebase.
+
+        Returns:
+            Sorted list of applied creation_timestamp strings unknown to this package.
+
+        Raises:
+            RuntimeError: If querying SchemaMigrations fails unexpectedly.
+        """
+        applied_migrations = self.get_applied_migrations()
+        known_timestamps = {m.creation_timestamp for m in self.migrations}
+        return sorted(applied_migrations - known_timestamps)
+
     def get_pending_migrations(self) -> list[SchemaMigration]:
         """Get the list of pending migrations to be applied in chronological order.
 

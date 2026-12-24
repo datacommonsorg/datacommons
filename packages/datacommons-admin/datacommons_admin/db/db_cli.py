@@ -18,6 +18,9 @@ import click
 from datacommons_db.clients import SpannerClient
 
 from datacommons_admin.core.terraform.state import get_terraform_outputs
+from datacommons_admin.core.version_check import (
+    warn_on_deployment_version_after_migration,
+)
 from datacommons_admin.db.utils.migration_utils import (
     _initialize_database,
     _run_migrations,
@@ -41,6 +44,8 @@ def _setup_spanner_client(ctx: click.Context) -> SpannerClient:
             instance_name=state_params.get("instance_name"),
             tf_state_location=state_params.get("tf_state_location"),
         )
+        if isinstance(ctx.obj, dict):
+            ctx.obj["_tf_outputs"] = tf
         project_id = tf.project_id
         instance_id = tf.spanner_instance_id
         database_id = tf.spanner_database_id
@@ -89,10 +94,14 @@ def migrate_db(ctx: click.Context, *, auto_approve: bool) -> bool:
     """
     click.secho("Datacommons Admin Migrate-DB", fg="cyan", bold=True)
     spanner_client = _setup_spanner_client(ctx)
-    return _run_migrations(
+    completed = _run_migrations(
         spanner_client,
         auto_approve=auto_approve,
     )
+    if completed:
+        tf_outputs = ctx.obj.get("_tf_outputs") if isinstance(ctx.obj, dict) else None
+        warn_on_deployment_version_after_migration(tf_outputs)
+    return completed
 
 
 @click.command(name="init-db")

@@ -25,6 +25,7 @@ from pathlib import Path
 import click
 import pytest
 from datacommons_admin.core.terraform.models import TerraformOutputs
+from datacommons_db.migrations import MigrationRunner
 
 
 def _strip_hcl_comments(content: str) -> str:
@@ -145,4 +146,37 @@ def test_integration_prober_deployed_artifact_outputs_contract(
         f"The following required prober artifact outputs are missing from {stack_tf_outputs_file}:\n"
         f"{sorted(missing_in_stack)}\n"
         "These outputs must be declared so the root stack can forward deployed artifact digests."
+    )
+
+
+def test_workflow_required_schema_migration_matches_latest_migration(
+    repo_root: Path,
+) -> None:
+    """Verifies workflow required_schema_migration stays synced with latest DB migration."""
+    wf_vars_file = (
+        repo_root
+        / "infra"
+        / "dcp"
+        / "modules"
+        / "ingestion"
+        / "workflow"
+        / "variables.tf"
+    )
+    content = _strip_hcl_comments(wf_vars_file.read_text(encoding="utf-8"))
+    match = re.search(
+        r'variable\s+"required_schema_migration"\s*\{[^}]*default\s*=\s*"([^"]+)"',
+        content,
+        flags=re.DOTALL,
+    )
+    assert match is not None, (
+        f"Could not find default for variable 'required_schema_migration' in {wf_vars_file}"
+    )
+
+    latest_migration = max(
+        m.creation_timestamp for m in MigrationRunner.discover_migrations()
+    )
+    assert match.group(1) == latest_migration, (
+        f"required_schema_migration in {wf_vars_file} is '{match.group(1)}', "
+        f"but latest migration in datacommons-db is '{latest_migration}'. "
+        "Update the Terraform default whenever a new Spanner migration is added."
     )
