@@ -20,8 +20,8 @@ Check for sensitive details before searching and as you read. If the report conc
 ## Pick one route
 
 - **Usage question:** point to a relevant published example or support. For hosting or access control, point to the Data Commons Platform (DCP) guide instead of suggesting a public data submission. If a concrete bug emerges, switch to a report.
-- **Bug:** ask for a minimal public link, sanitized request, command or steps, plus expected vs actual behavior. Include environment, version, custom vs hosted and impact when known. For broken docs give the page, step and correction.
-- **Data issue or request:** ask for one example or the data needed. For a discrepancy include place, date, units, observed vs expected, variable, source or facet when available. Names are fine without Data Commons IDs. For a new source, include publisher, link, coverage, terms, update cadence and who benefits where known. No pipeline proposal is needed to suggest a dataset. Do not attach raw or restricted data or assume a public URL means a license allows redistribution.
+- **Bug:** ask for a minimal public link, sanitized request, command, or steps, plus expected vs. actual behavior. Include environment, version, custom vs. hosted, and impact when known. For broken docs, give the page, step, and correction.
+- **Data issue or request:** ask for one example or the data needed. For a discrepancy, include place, date, units, observed vs. expected, variable, source, or facet when available. Names are fine without Data Commons IDs. For a new source, include publisher, link, coverage, terms, update cadence, and who benefits where known. No pipeline proposal is needed to suggest a dataset. Do not attach raw or restricted data or assume a public URL means a license allows redistribution.
 - **Feature or feedback:** state who is blocked, a concrete task and an observable outcome. Workarounds and solution ideas are optional.
 - **Design proposal:** before implementing a new public contract, major architecture change, ingestion pipeline or shared vocabulary extension, draft the design for public discussion. Ask for goals and non-goals, benefit beyond one deployment, alternatives, example behavior, migration, testing, ongoing maintenance and a decision. Add only the details relevant to the area below. Wait for agreement, not just acknowledgement. If code already exists, reuse the description and flag the missing decision rather than proposing more code.
 - **Focused PR:** no matching issue needed for a routine fix. For a substantial change, link the public discussion; for a design-level change, verify agreement first. A new endpoint is a design change even if its implementation is short. A screenshot or a link to a thread is not proof of agreement.
@@ -29,7 +29,7 @@ Check for sensitive details before searching and as you read. If the report conc
 For a design, choose relevant specifics:
 
 - API or architecture: example input/output, compatibility, dependencies, rollout and rollback.
-- Ingestion: publisher and license links, provenance, coverage, mapping, validation, refresh and ownership. Pause inclusion if terms are unknown or restrictive (for example noncommercial). Check the dataset policy; suggest a compatible source or permission rather than uploading the data.
+- Ingestion: publisher and license links, provenance, coverage, mapping, validation, refresh, and ownership. Pause inclusion if terms are unknown or restrictive (for example, noncommercial). Check the dataset policy; suggest a compatible source or permission rather than uploading the data.
 - Schema: example entities and properties, why current terms don't fit, and effects on existing data and queries.
 
 ## Prepare a PR from evidence
