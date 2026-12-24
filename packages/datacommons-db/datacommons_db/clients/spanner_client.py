@@ -126,13 +126,17 @@ class SpannerClient:
         result = self.execute_query(query, params=params, param_types=param_types)
         return bool(result.status == ExecutionStatus.SUCCESS and result.rows)
 
-    def execute_ddl(self, ddl_statements: list[str]) -> DdlResult:
+    def execute_ddl(
+        self, ddl_statements: list[str], *, timeout: float | None = None
+    ) -> DdlResult:
         """Execute DDL statements and wait for completion.
 
         Handles operations like CREATE TABLE, ALTER TABLE, etc.
 
         Args:
             ddl_statements: A non-empty list of DDL statement strings.
+            timeout: Seconds to wait for the schema change. None keeps the
+                google-api-core default of 900 seconds.
 
         Returns:
             DdlResult with execution status and optional error message.
@@ -145,7 +149,10 @@ class SpannerClient:
 
         try:
             operation = self.database.update_ddl(ddl_statements)
-            operation.result()
+            if timeout is None:
+                operation.result()
+            else:
+                operation.result(timeout=timeout)
             return DdlResult(status=ExecutionStatus.SUCCESS)
         except Exception as e:  # noqa: BLE001 - must catch all exceptions to ensure a DdlResult is always returned
             return DdlResult(status=ExecutionStatus.ERROR, error_message=str(e))

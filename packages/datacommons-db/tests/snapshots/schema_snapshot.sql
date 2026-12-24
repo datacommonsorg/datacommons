@@ -141,7 +141,7 @@ CREATE TABLE NodeEmbedding (
 
 CREATE INDEX NodeEmbeddingLabelIndex ON NodeEmbedding(embedding_label) STORING (embedding_content, embeddings, node_types);
 
-CREATE VECTOR INDEX NodeEmbeddingIndex ON NodeEmbedding(embeddings, embedding_label) WHERE embeddings IS NOT NULL OPTIONS (
+CREATE VECTOR INDEX NodeEmbeddingIndex ON NodeEmbedding(embeddings, embedding_label) STORING (node_types) WHERE embeddings IS NOT NULL OPTIONS (
   distance_type = 'COSINE'
 );
 
