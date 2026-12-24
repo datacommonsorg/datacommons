@@ -170,6 +170,8 @@ CREATE TABLE TimeSeries (
   last_update_timestamp TIMESTAMP NOT NULL OPTIONS (
     allow_commit_timestamp = true
   ),
+  content_hash BYTES(16),
+  max_date STRING(32),
 ) PRIMARY KEY(variable_measured, entity1, extra_entities_id, facet_id), OPTIONS (
   columnar_policy = 'enabled'
 );
@@ -187,6 +189,10 @@ CREATE NULL_FILTERED INDEX TimeSeriesByEntity3 ON TimeSeries(entity3, variable_m
 );
 
 CREATE INDEX TimeSeriesByProvenance ON TimeSeries(provenance) OPTIONS (
+  columnar_policy = 'enabled'
+);
+
+CREATE INDEX TimeSeriesByProvenanceWithHash ON TimeSeries(provenance) STORING (content_hash, max_date) OPTIONS (
   columnar_policy = 'enabled'
 );
 

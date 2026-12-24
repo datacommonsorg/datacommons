@@ -80,15 +80,25 @@ variable "preprocessing_config" {
 
   type = object({
     # Batch job runtime
-    image   = optional(string)
-    cpu     = optional(string)
-    memory  = optional(string)
-    timeout = optional(string)
+    image             = optional(string)
+    cpu               = optional(string)
+    memory            = optional(string)
+    timeout           = optional(string)
+    machine_type      = optional(string, "")
+    boot_disk_size_gb = optional(number, 200)
 
     # Identity
     service_account_email     = string
     dc_api_key_secret_version = optional(string, "")
   })
+
+  validation {
+    condition = (
+      var.preprocessing_config.boot_disk_size_gb == null ||
+      (var.preprocessing_config.boot_disk_size_gb >= 10 && floor(var.preprocessing_config.boot_disk_size_gb) == var.preprocessing_config.boot_disk_size_gb)
+    )
+    error_message = "preprocessing_config.boot_disk_size_gb must be an integer >= 10 GiB."
+  }
 }
 
 variable "ingestion_input_path" {
@@ -219,6 +229,25 @@ variable "dataflow_worker_machine_type" {
   validation {
     condition     = length(var.dataflow_worker_machine_type) > 0
     error_message = "The dataflow_worker_machine_type must not be empty."
+  }
+}
+
+variable "dataflow_incremental_write" {
+  type        = bool
+  description = "Enable incremental Spanner diff writes in the Dataflow ingestion pipeline"
+  default     = false
+  nullable    = false
+}
+
+variable "dataflow_autoscaling_algorithm" {
+  type        = string
+  description = "Dataflow worker autoscaling algorithm ('THROUGHPUT_BASED' or 'NONE')"
+  default     = "THROUGHPUT_BASED"
+  nullable    = false
+
+  validation {
+    condition     = contains(["THROUGHPUT_BASED", "NONE"], var.dataflow_autoscaling_algorithm)
+    error_message = "The dataflow_autoscaling_algorithm must be 'THROUGHPUT_BASED' or 'NONE'."
   }
 }
 

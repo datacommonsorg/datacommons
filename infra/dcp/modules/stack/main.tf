@@ -262,11 +262,15 @@ module "ingestion_workflow" {
   dataflow_max_workers                 = var.ingestion_config.dataflow_max_workers
   dataflow_num_workers                 = var.ingestion_config.dataflow_num_workers
   dataflow_worker_machine_type         = var.ingestion_config.dataflow_worker_machine_type
+  dataflow_autoscaling_algorithm       = var.ingestion_config.dataflow_autoscaling_algorithm
+  dataflow_incremental_write           = var.ingestion_config.dataflow_incremental_write
   preprocessing_config = {
     image                     = var.ingestion_config.preprocessing_job_image
     cpu                       = var.ingestion_config.preprocessing_job_cpu
     memory                    = var.ingestion_config.preprocessing_job_memory
     timeout                   = var.ingestion_config.preprocessing_job_timeout
+    machine_type              = var.ingestion_config.preprocessing_job_machine_type
+    boot_disk_size_gb         = var.ingestion_config.preprocessing_job_boot_disk_size_gb
     service_account_email     = length(module.ingestion_preprocessing_job) > 0 ? module.ingestion_preprocessing_job[0].service_account_email : ""
     dc_api_key_secret_version = module.auth.dc_api_key_secret_id != "" ? "${module.auth.dc_api_key_secret_id}/versions/latest" : ""
   }
