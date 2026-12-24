@@ -553,6 +553,18 @@ variable "ingestion_preprocessing_job_timeout" {
   default     = "21600s"
 }
 
+variable "ingestion_preprocessing_job_task_count" {
+  description = "Number of Cloud Batch tasks (VMs) for the pre-processing job. 1 runs single-VM mode; >1 runs 2-step map/reduce sharded preprocessing."
+  type        = number
+  default     = 1
+  nullable    = false
+
+  validation {
+    condition     = var.ingestion_preprocessing_job_task_count >= 1 && floor(var.ingestion_preprocessing_job_task_count) == var.ingestion_preprocessing_job_task_count
+    error_message = "The ingestion_preprocessing_job_task_count must be an integer >= 1."
+  }
+}
+
 # =============================================================================
 # Ingestion - Postprocessing Job
 # =============================================================================

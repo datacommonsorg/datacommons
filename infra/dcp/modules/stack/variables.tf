@@ -117,10 +117,11 @@ variable "ingestion_config" {
     ingestion_artifacts_path = string
 
     # Preprocessing Job
-    preprocessing_job_image   = optional(string)
-    preprocessing_job_cpu     = string
-    preprocessing_job_memory  = string
-    preprocessing_job_timeout = string
+    preprocessing_job_image      = optional(string)
+    preprocessing_job_cpu        = string
+    preprocessing_job_memory     = string
+    preprocessing_job_timeout    = string
+    preprocessing_job_task_count = optional(number, 1)
 
     # Postprocessing Job
     postprocessing_job_image   = optional(string)

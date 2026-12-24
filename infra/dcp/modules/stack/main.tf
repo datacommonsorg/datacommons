@@ -267,6 +267,7 @@ module "ingestion_workflow" {
     cpu                       = var.ingestion_config.preprocessing_job_cpu
     memory                    = var.ingestion_config.preprocessing_job_memory
     timeout                   = var.ingestion_config.preprocessing_job_timeout
+    task_count                = var.ingestion_config.preprocessing_job_task_count
     service_account_email     = length(module.ingestion_preprocessing_job) > 0 ? module.ingestion_preprocessing_job[0].service_account_email : ""
     dc_api_key_secret_version = module.auth.dc_api_key_secret_id != "" ? "${module.auth.dc_api_key_secret_id}/versions/latest" : ""
   }

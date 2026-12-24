@@ -176,10 +176,11 @@ locals {
     ingestion_artifacts_path = trimsuffix(var.ingestion_artifacts_path, "/")
 
     # Preprocessing Job
-    preprocessing_job_image   = coalesce(var.ingestion_preprocessing_job_image, "gcr.io/datcom-ci/datacommons-data:${var.dcp_version}")
-    preprocessing_job_cpu     = var.ingestion_preprocessing_job_cpu
-    preprocessing_job_memory  = var.ingestion_preprocessing_job_memory
-    preprocessing_job_timeout = var.ingestion_preprocessing_job_timeout
+    preprocessing_job_image      = coalesce(var.ingestion_preprocessing_job_image, "gcr.io/datcom-ci/datacommons-data:${var.dcp_version}")
+    preprocessing_job_cpu        = var.ingestion_preprocessing_job_cpu
+    preprocessing_job_memory     = var.ingestion_preprocessing_job_memory
+    preprocessing_job_timeout    = var.ingestion_preprocessing_job_timeout
+    preprocessing_job_task_count = var.ingestion_preprocessing_job_task_count
 
     # Postprocessing Job
     postprocessing_job_image   = coalesce(var.ingestion_postprocessing_job_image, "gcr.io/datcom-ci/datacommons-aggregation-helper:${var.dcp_version}")
