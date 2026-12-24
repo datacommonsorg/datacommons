@@ -6,6 +6,8 @@ The Data Commons Platform (DCP) welcomes contributions from developers, research
 
 ## Getting Started
 
+If you use a coding assistant, the optional [Data Commons contribution skill](.agents/skills/dc-contribute/SKILL.md) can help you prepare an issue or pull request. For example, ask: “Use dc-contribute to check my PR description against this repository's guidelines. Flag anything I haven't verified.” The skill drafts text for you to review. It doesn't submit anything.
+
 * **New to DCP?** Start with the [Developer Onboarding Codelab](docs/codelabs/dcp_developer_onboarding.md) to set up and deploy a test instance.
 * **Developer Guide & Codebase Layout**: Read the [Developer Guide](docs/developer_guide.md) for monorepo package details, local development recipes, and testing instructions.
 * **Architecture & Data Flows**: Read [Platform Architecture](docs/architecture/platform_architecture.md) for an overview of the 4-repository topology, container artifacts, and data flows.
