@@ -113,6 +113,11 @@ variable "ingestion_artifacts_path" {
   description = "Path within the artifacts bucket for ingestion artifacts"
 }
 
+variable "spanner_project_id" {
+  type        = string
+  description = "Project that holds the Cloud Spanner instance"
+}
+
 variable "spanner_instance_id" {
   type        = string
   description = "Cloud Spanner instance ID for ingestion"

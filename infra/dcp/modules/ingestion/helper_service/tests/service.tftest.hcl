@@ -35,6 +35,7 @@ variables {
   ingestion_artifacts_path      = "metadata"
   enable_embeddings_generation  = false
   spanner_config = {
+    project_id  = "test-spanner-project"
     instance_id = "test-spanner-instance"
     database_id = "test-spanner-db"
   }
@@ -65,6 +66,7 @@ run "default_configuration" {
   assert {
     condition = (
       google_spanner_database_iam_member.helper_spanner_user.role == "roles/spanner.databaseUser" &&
+      google_spanner_database_iam_member.helper_spanner_user.project == "test-spanner-project" &&
       google_storage_bucket_iam_member.helper_bucket_access.role == "roles/storage.objectAdmin" &&
       google_project_iam_member.helper_dataflow_viewer.role == "roles/dataflow.viewer"
     )
@@ -92,7 +94,7 @@ run "default_configuration" {
       ], e.name)
       } == {
       PROJECT_ID                       = "test-project"
-      SPANNER_PROJECT_ID               = "test-project"
+      SPANNER_PROJECT_ID               = "test-spanner-project"
       SPANNER_INSTANCE_ID              = "test-spanner-instance"
       SPANNER_DATABASE_ID              = "test-spanner-db"
       SPANNER_GRAPH_DATABASE_ID        = "test-spanner-db"

@@ -30,7 +30,7 @@ resource "google_cloud_run_v2_service" "ingestion_helper" {
       }
       env {
         name  = "SPANNER_PROJECT_ID"
-        value = var.project_id
+        value = var.spanner_config.project_id
       }
       env {
         name  = "SPANNER_INSTANCE_ID"
@@ -131,7 +131,7 @@ resource "google_secret_manager_secret_iam_member" "helper_redis_auth_secret_acc
 }
 
 resource "google_spanner_database_iam_member" "helper_spanner_user" {
-  project  = var.project_id
+  project  = var.spanner_config.project_id
   instance = var.spanner_config.instance_id
   database = var.spanner_config.database_id
   role     = "roles/spanner.databaseUser"

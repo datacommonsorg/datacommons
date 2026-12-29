@@ -104,9 +104,11 @@ locals {
     create_db                          = var.spanner_create_database
     instance_id                        = var.spanner_instance_id
     database_id                        = var.spanner_database_id
+    project_id                         = var.spanner_project_id
     version_retention_period           = var.spanner_version_retention_period
     processing_units                   = var.spanner_processing_units
     enable_bigquery_connection         = var.spanner_enable_bigquery_connection
+    enable_data_boost                  = var.spanner_enable_data_boost
     enable_embeddings_generation       = var.spanner_enable_embeddings_generation
     bigquery_connection_name           = var.spanner_bigquery_connection_name
     create_bigquery_reservation        = var.spanner_create_bigquery_reservation

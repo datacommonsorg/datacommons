@@ -1,5 +1,10 @@
 
 
+output "spanner_project_id" {
+  description = "Project that holds the Spanner instance"
+  value       = var.spanner_config.enable ? local.spanner_project_id : null
+}
+
 output "spanner_instance_id" {
   value = var.spanner_config.enable ? module.spanner[0].spanner_instance_id : null
 }

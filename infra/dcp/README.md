@@ -93,6 +93,8 @@ The authoritative source of truth for all configuration options, type constraint
 * **Shared Project and Cost-Saving Overrides**:
   * `spanner_create_bigquery_reservation`: Set to `false` when sharing a GCP project or region, as GCP enforces a limit of one BigQuery reservation per project per region.
   * `spanner_create_instance`, `storage_create_artifacts_bucket`: Set to `false` when connecting to existing shared Spanner instances or pre-existing GCS buckets.
+  * `spanner_project_id`: Set it when the existing Spanner instance is in another project. This only works without `enable_datacommons_services`, and Terraform needs permission to grant IAM roles on that database.
+  * `spanner_enable_data_boost`: Set to `true` when the Spanner instance also serves traffic, so postprocessing reads don't use its compute.
   * `enable_redis`: Provisions MemoryStore Redis and VPC Access connector for query caching (keep `false` for minimal test instances).
 
 ---

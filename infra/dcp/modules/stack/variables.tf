@@ -30,9 +30,11 @@ variable "spanner_config" {
     create_db                          = bool
     instance_id                        = string
     database_id                        = string
+    project_id                         = optional(string, "")
     version_retention_period           = string
     processing_units                   = optional(number)
     enable_bigquery_connection         = bool
+    enable_data_boost                  = optional(bool, false)
     enable_embeddings_generation       = bool
     bigquery_connection_name           = string
     create_bigquery_reservation        = bool

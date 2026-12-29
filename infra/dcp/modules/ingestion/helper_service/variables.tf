@@ -21,6 +21,7 @@ variable "stateless_deletion_protection" {
 
 variable "spanner_config" {
   type = object({
+    project_id  = string
     instance_id = string
     database_id = string
   })

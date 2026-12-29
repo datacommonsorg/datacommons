@@ -40,6 +40,8 @@ class TerraformOutputs:
     ingestion_workflow_service_account_email: str
 
     # Conditional outputs (can evaluate to null in HCL when feature is disabled)
+    # Missing from states created before this output existed. Falls back to project_id.
+    spanner_project_id: str | None = None
     spanner_instance_id: str | None = None
     spanner_database_id: str | None = None
     # Never null in HCL, but optional because only show-config reads it. A state

@@ -16,6 +16,7 @@ variable "ingestion_bucket_name" {
 
 variable "spanner_config" {
   type = object({
+    project_id  = string
     instance_id = string
     database_id = string
   })
