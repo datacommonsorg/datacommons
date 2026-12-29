@@ -103,7 +103,7 @@ The state resolution and contract verification suite spans two complementary tes
 1. **Output Discovery**: Resolves Spanner instance, database, and project ID from Terraform state.
 2. **Pending Migration Check**: Queries pending migrations via `MigrationRunner.get_pending_migrations()`. If no migrations are pending, the command exits.
 3. **Operator Confirmation**: If pending migrations exist, prompts for confirmation before applying DDL modifications, unless auto-approved via `-y` or `--yes`.
-4. **Lock Coordination & Application**: Directly acquires the distributed lock on Cloud Spanner (`spanner_client.acquire_lock("schema-migration")`), applies all pending migrations to Cloud Spanner, and releases the lock in a `finally` block.
+4. **Lock Coordination & Application**: Directly acquires the distributed lock on Cloud Spanner (`spanner_client.acquire_lock("schema-migration")`), applies all pending migrations to Cloud Spanner, and releases the lock in a `finally` block. A held lock is never taken over, whatever its age: the command stops and shows who holds it.
 
 ### Ingestion Trigger Flow (`datacommons admin ingest start`)
 1. **Output Discovery**: Calls `get_terraform_outputs()` to resolve the Cloud Workflow name (`ingestion_workflow_name`), service account email (`ingestion_workflow_service_account_email`), project ID (`project_id`), and region (`region`) directly from Terraform state without requiring extra runtime Cloud Run API calls.

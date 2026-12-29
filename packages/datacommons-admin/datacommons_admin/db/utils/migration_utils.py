@@ -18,6 +18,12 @@ from datacommons_db.migrations import MigrationRunner
 
 from datacommons_admin.core.utils.ui_utils import _confirm
 
+_MIGRATION_LOCK_OWNER = "schema-migration"
+_RELEASE_MIGRATION_LOCK_SQL = (
+    "UPDATE IngestionLock SET LockOwner = NULL, AcquiredTimestamp = NULL "
+    "WHERE LockOwner = 'schema-migration'"
+)
+
 
 def is_database_initialized(spanner_client: SpannerClient) -> bool:
     """Checks whether the Cloud Spanner database exists and contains the Node table.
@@ -32,6 +38,28 @@ def is_database_initialized(spanner_client: SpannerClient) -> bool:
         return spanner_client.table_exists("Node")
     except Exception:  # noqa: BLE001 - safely detect uninitialized database
         return False
+
+
+def _lock_busy_message(spanner_client: SpannerClient) -> str:
+    """Explains who holds the lock and what to do about it."""
+    lock = spanner_client.get_lock_state()
+    holder = f"'{lock.owner}'" if lock.owner else "another process or workflow"
+    since = f" since {lock.acquired_at.isoformat()}" if lock.acquired_at else ""
+    message = (
+        f"Could not acquire database lock: Lock is currently held by {holder}{since}.\n"
+    )
+    if lock.owner != _MIGRATION_LOCK_OWNER:
+        return (
+            f"{message}An ingestion workflow may currently be running. "
+            "Please wait for active ingestions to finish before running migrations."
+        )
+    return (
+        f"{message}Another migrate-db is running, or an earlier one stopped before releasing the lock.\n"
+        "If no other migrate-db is running, release the lock with:\n"
+        f"  gcloud spanner databases execute-sql {spanner_client.database_id}"
+        f" --project={spanner_client.project_id} --instance={spanner_client.instance_id}"
+        f' --sql="{_RELEASE_MIGRATION_LOCK_SQL}"'
+    )
 
 
 def _apply_migrations(spanner_client: SpannerClient, runner: MigrationRunner) -> bool:
@@ -53,12 +81,8 @@ def _apply_migrations(spanner_client: SpannerClient, runner: MigrationRunner) ->
             "Acquiring database lock directly via Cloud Spanner...",
             fg="bright_black",
         )
-        if not spanner_client.acquire_lock(workflow_id="schema-migration"):
-            raise click.ClickException(
-                "Could not acquire database lock: Lock is currently held by another process or workflow.\n"
-                "An ingestion workflow may currently be running. "
-                "Please wait for active ingestions to finish before running migrations."
-            )
+        if not spanner_client.acquire_lock(workflow_id=_MIGRATION_LOCK_OWNER):
+            raise click.ClickException(_lock_busy_message(spanner_client))
         lock_acquired = True
 
         click.secho("Applying pending schema migrations...", fg="bright_black")
@@ -84,7 +108,7 @@ def _apply_migrations(spanner_client: SpannerClient, runner: MigrationRunner) ->
                 fg="bright_black",
             )
             try:
-                spanner_client.release_lock(workflow_id="schema-migration")
+                spanner_client.release_lock(workflow_id=_MIGRATION_LOCK_OWNER)
             except Exception as e:  # noqa: BLE001
                 click.secho(
                     f"Warning: {e}",

@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
 from datacommons_admin.admin_cli import admin
 from datacommons_admin.db.utils.migration_utils import is_database_initialized
+from datacommons_db.clients.models import LockState
 from datacommons_db.clients.spanner_client import ExecutionStatus
 from datacommons_db.migrations.migration_runner import MigrationResult
 
@@ -134,12 +136,43 @@ def test_migrate_db_lock_busy_error(
     mock_client, mock_runner = mock_migration_setup
     mock_runner.get_pending_migrations.return_value = [mock_pending_migration]
     mock_client.acquire_lock.return_value = False
+    mock_client.get_lock_state.return_value = LockState(
+        exists=True,
+        owner="ingestion-run-1",
+        acquired_at=datetime(2026, 12, 29, 12, 0, tzinfo=UTC),
+    )
 
     result = runner.invoke(admin, ["migrate-db", "-y"])
     assert result.exit_code != 0
-    assert "Could not acquire database lock: Lock is currently held" in result.output
+    assert (
+        "Lock is currently held by 'ingestion-run-1' since 2026-12-29T12:00:00+00:00"
+        in result.output
+    )
     assert (
         "Please wait for active ingestions to finish before running migrations"
+        in result.output
+    )
+    mock_runner.apply_migration.assert_not_called()
+    mock_client.release_lock.assert_not_called()
+
+
+def test_migrate_db_lock_left_by_earlier_migration(
+    mock_migration_setup: tuple[MagicMock, MagicMock],
+    mock_pending_migration: MagicMock,
+    runner: CliRunner,
+) -> None:
+    mock_client, mock_runner = mock_migration_setup
+    mock_runner.get_pending_migrations.return_value = [mock_pending_migration]
+    mock_client.acquire_lock.return_value = False
+    mock_client.get_lock_state.return_value = LockState(
+        exists=True, owner="schema-migration"
+    )
+
+    result = runner.invoke(admin, ["migrate-db", "-y"])
+    assert result.exit_code != 0
+    assert "an earlier one stopped before releasing the lock" in result.output
+    assert (
+        "gcloud spanner databases execute-sql mock-db --project=mock-proj --instance=mock-instance"
         in result.output
     )
     mock_client.release_lock.assert_not_called()
