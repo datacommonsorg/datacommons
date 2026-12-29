@@ -103,6 +103,35 @@ variable "postprocessing_job_name" {
   default     = ""
 }
 
+variable "postprocessing_job_timeout" {
+  type        = string
+  description = "Timeout of the postprocessing Cloud Run job, in seconds with an 's' suffix (for example, 21600s)"
+}
+
+variable "allow_expanded_input" {
+  type        = bool
+  description = "Accept imports that come with the path to graph files that are already expanded. These skip the preprocessor and its checks."
+  default     = false
+}
+
+variable "is_base_dc" {
+  type        = bool
+  description = "Load into the base Data Commons graph: provenances get the dc/base/ prefix, and aggregations run with base Data Commons settings"
+  default     = false
+}
+
+variable "force_combine_nodes" {
+  type        = bool
+  description = "Combine nodes with the same ID across an import's files before writing them"
+  default     = true
+}
+
+variable "aggregation_config_path" {
+  type        = string
+  description = "Path of the aggregation config inside the postprocessing image"
+  default     = "aggregation/configs/common.yaml"
+}
+
 variable "artifacts_bucket_name" {
   type        = string
   description = "Name of the GCS bucket for ingestion and workflow artifacts"

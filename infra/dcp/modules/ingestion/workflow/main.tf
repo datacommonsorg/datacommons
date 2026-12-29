@@ -2,6 +2,11 @@ locals {
   name_prefix                = var.instance_name != "" ? "${var.instance_name}-" : ""
   should_run_postprocessing  = var.enable_bigquery_postprocessing || var.enable_embeddings_generation
   clean_instance_name_prefix = var.instance_name != "" ? "${replace(lower(var.instance_name), "_", "-")}-" : ""
+
+  # The workflow asks for the lock once every 120 seconds.
+  lock_max_retries = floor(var.lock_acquisition_timeout / 120)
+  # Ten minutes longer than the job's own timeout, so the job always stops first.
+  postprocessing_connector_timeout = ceil(tonumber(trimsuffix(var.postprocessing_job_timeout, "s"))) + 600
 }
 
 resource "google_service_account" "workflow_sa" {
@@ -51,6 +56,12 @@ resource "google_workflows_workflow" "ingestion_orchestrator" {
     dataflow_worker_machine_type         = var.dataflow_worker_machine_type
     enable_datacommons_services_restart  = var.enable_datacommons_services_restart
     datacommons_services_name            = var.datacommons_services_name
+    lock_max_retries                     = local.lock_max_retries
+    postprocessing_connector_timeout     = local.postprocessing_connector_timeout
+    allow_expanded_input                 = var.allow_expanded_input
+    is_base_dc                           = var.is_base_dc
+    force_combine_nodes                  = var.force_combine_nodes
+    aggregation_config_path              = var.aggregation_config_path
   })
 }
 

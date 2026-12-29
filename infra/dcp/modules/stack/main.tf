@@ -271,6 +271,11 @@ module "ingestion_workflow" {
     dc_api_key_secret_version = module.auth.dc_api_key_secret_id != "" ? "${module.auth.dc_api_key_secret_id}/versions/latest" : ""
   }
   postprocessing_job_name             = var.ingestion_config.enable_ingestion ? module.ingestion_postprocessing_job[0].job_name : ""
+  postprocessing_job_timeout          = var.ingestion_config.postprocessing_job_timeout
+  allow_expanded_input                = var.ingestion_config.allow_expanded_input
+  is_base_dc                          = var.ingestion_config.is_base_dc
+  force_combine_nodes                 = var.ingestion_config.force_combine_nodes
+  aggregation_config_path             = var.ingestion_config.aggregation_config_path
   enable_datacommons_services_restart = var.datacommons_services_config.enable
   datacommons_services_name           = "${var.global.instance_name != "" ? "${var.global.instance_name}-" : ""}dc-datacommons-service"
 
