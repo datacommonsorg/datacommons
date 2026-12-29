@@ -41,6 +41,9 @@ uv run datacommons-devtools migrations bump 20260819135412_add_node_tables.py -y
 
 # Recompile the cumulative engine-materialized schema snapshot using Spanner emulator
 uv run datacommons-devtools migrations update-snapshot
+
+# Show what it would take to track migrations on a database that was changed by hand
+uv run datacommons-devtools migrations adopt --project-id my-project --instance-id my-instance --database-id my-db
 ```
 
 ---

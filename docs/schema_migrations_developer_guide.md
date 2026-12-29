@@ -128,6 +128,30 @@ uv run dc-devtools migrations update-snapshot
 
 Always commit the updated `schema_snapshot.sql` in the same pull request as your new or modified migration script.
 
+### D. Tracking Migrations on an Existing Database (`adopt`)
+
+Use this once on a database whose schema was changed by hand, like the one behind base Data Commons. It already has some of the changes our migrations make, so `datacommons admin migrate-db` would fail partway through.
+
+```bash
+# Show the plan. This doesn't change anything.
+uv run datacommons-devtools migrations adopt \
+  --project-id my-project --instance-id my-instance --database-id my-db
+
+# Do it. Back up the database first.
+uv run datacommons-devtools migrations adopt \
+  --project-id my-project --instance-id my-instance --database-id my-db --apply
+```
+
+#### What this does:
+1. Checks the live schema for the change each migration makes.
+2. Creates the `SchemaMigrations` table.
+3. Records the migrations whose change is already there, without running them.
+4. Runs the ones that are missing.
+
+It holds the ingestion lock while it makes changes, and stops if a load has it. It also stops if the database has a similar change that doesn't match the migration, like a `LinkedEdge` table with different columns. If it fails partway, fix the problem and run it again.
+
+After this, use `datacommons admin migrate-db` for new migrations.
+
 ---
 
 ## 4. Writing Migration Logic

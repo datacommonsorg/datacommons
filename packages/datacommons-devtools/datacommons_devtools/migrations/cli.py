@@ -32,6 +32,10 @@ COMMANDS:
      Recompiles the cumulative Spanner DDL schema from all migrations and updates
      packages/datacommons-db/tests/goldens/schema_golden.sql to prevent test drift.
 
+  4. adopt --project-id <ID> --instance-id <ID> --database-id <ID> [--apply] [-y/--yes]
+     Starts migration tracking on a database whose schema was changed by hand. Shows the
+     plan by default, and only changes the database with --apply.
+
 USAGE EXAMPLES:
   # Create a new migration script
   uv run datacommons-devtools migrations create add_node_tables -d "Add Node and Edge tables"
@@ -43,13 +47,18 @@ USAGE EXAMPLES:
 
   # Update the golden schema after adding or modifying migrations
   uv run datacommons-devtools migrations update-golden
+
+  # See what it would take to start tracking migrations on an existing database
+  uv run datacommons-devtools migrations adopt --project-id my-project --instance-id my-instance --database-id my-db
 """
 
 import datetime
 
 import click
+from datacommons_db.clients import SpannerClient
+from datacommons_db.migrations import MigrationRunner
 
-from datacommons_devtools.migrations import utils
+from datacommons_devtools.migrations import adopt, utils
 
 
 @click.group(
@@ -188,6 +197,88 @@ def update_snapshot_command() -> None:
         bold=True,
     )
     click.echo(f"  {snapshot_file}")
+
+
+def _print_plan(plan: adopt.AdoptionPlan) -> None:
+    """Lists what adopting the database would do."""
+    if plan.create_tracking_table:
+        click.echo("Create the SchemaMigrations table")
+    if plan.to_record:
+        click.echo("Record as applied, because the database already has them:")
+        for m in plan.to_record:
+            click.echo(f"  - {m.creation_timestamp}: {m.description}")
+    if plan.to_run:
+        click.echo("Run, because the database doesn't have them:")
+        for m in plan.to_run:
+            click.echo(f"  - {m.creation_timestamp}: {m.description}")
+
+
+@cli.command(
+    name="adopt",
+    short_help="Start migration tracking on a database that was changed by hand.",
+)
+@click.option("--project-id", required=True, help="Project of the Spanner instance.")
+@click.option("--instance-id", required=True, help="Spanner instance.")
+@click.option("--database-id", required=True, help="Spanner database.")
+@click.option(
+    "--region",
+    default="us-central1",
+    show_default=True,
+    help="Vertex AI region for the embedding model. Only used if the model is missing.",
+)
+@click.option(
+    "--apply",
+    "apply_changes",
+    is_flag=True,
+    help="Change the database. Without this, the command only shows the plan.",
+)
+@click.option(
+    "-y", "--yes", is_flag=True, help="Don't ask for confirmation. Needs --apply."
+)
+def adopt_command(
+    project_id: str,
+    instance_id: str,
+    database_id: str,
+    region: str,
+    *,
+    apply_changes: bool,
+    yes: bool,
+) -> None:
+    """Start migration tracking on a database whose schema was changed by hand.
+
+    Compares the live schema with our migrations. The ones that are already there are
+    recorded in SchemaMigrations, and the rest are run. Back up the database first.
+    """
+    db_name = f"{project_id}/{instance_id}/{database_id}"
+    try:
+        runner = MigrationRunner(
+            SpannerClient(project_id, instance_id, database_id, region=region)
+        )
+        plan = adopt.build_plan(runner)
+        if plan.is_empty:
+            click.secho(
+                f"{db_name} is already tracked and up to date.", fg="green", bold=True
+            )
+            return
+
+        click.secho(f"Plan for {db_name}:", fg="cyan", bold=True)
+        _print_plan(plan)
+        if not apply_changes:
+            click.echo("\nNothing was changed. Add --apply to do this.")
+            return
+        if not yes and not click.confirm(
+            f"\nChange {db_name}? Make sure it has a backup.", default=False
+        ):
+            click.echo("Cancelled. Nothing was changed.")
+            return
+
+        adopt.apply_plan(
+            runner, plan, on_progress=lambda msg: click.secho(f"✔ {msg}", fg="green")
+        )
+    except (RuntimeError, ValueError) as e:
+        raise click.ClickException(str(e)) from e
+
+    click.secho(f"{db_name} now tracks its migrations.", fg="green", bold=True)
 
 
 if __name__ == "__main__":
