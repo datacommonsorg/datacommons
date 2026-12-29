@@ -201,10 +201,6 @@ def build_plan(runner: MigrationRunner) -> AdoptionPlan:
     return AdoptionPlan(create_tracking_table, tuple(to_record), tuple(to_run))
 
 
-def _timestamps(migrations: tuple[SchemaMigration, ...]) -> list[str]:
-    return [m.creation_timestamp for m in migrations]
-
-
 def apply_plan(
     runner: MigrationRunner,
     plan: AdoptionPlan,
@@ -216,7 +212,7 @@ def apply_plan(
     skipped.
 
     Args:
-        runner: Runner for the database to adopt.
+        runner: The runner that the plan was made with.
         plan: The plan the user approved.
         on_progress: Called with a message after each step.
 
@@ -232,18 +228,13 @@ def apply_plan(
             "Nothing was changed. Try again when no load is running."
         )
     try:
-        current = build_plan(runner)
-        if (
-            current.create_tracking_table != plan.create_tracking_table
-            or _timestamps(current.to_record) != _timestamps(plan.to_record)
-            or _timestamps(current.to_run) != _timestamps(plan.to_run)
-        ):
+        if build_plan(runner) != plan:
             raise AdoptionError(
                 "The schema changed after the plan was made. Nothing was changed. "
                 "Run this again to see the new plan."
             )
 
-        if current.create_tracking_table:
+        if plan.create_tracking_table:
             bootstrap = next(
                 m
                 for m in runner.migrations
@@ -251,13 +242,13 @@ def apply_plan(
             )
             runner.apply_migration(bootstrap)
             on_progress("Created the SchemaMigrations table")
-        for migration in current.to_record:
+        for migration in plan.to_record:
             runner.record_applied_migration(
                 creation_timestamp=migration.creation_timestamp,
                 description=migration.description,
             )
             on_progress(f"Recorded {migration.creation_timestamp}")
-        for migration in current.to_run:
+        for migration in plan.to_run:
             runner.apply_migration(migration)
             on_progress(f"Ran {migration.creation_timestamp}")
     finally:

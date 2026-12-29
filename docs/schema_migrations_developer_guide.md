@@ -143,6 +143,7 @@ uv run datacommons-devtools migrations adopt \
 ```
 
 #### What this does:
+
 1. Checks the live schema for the change each migration makes.
 2. Creates the `SchemaMigrations` table.
 3. Records the migrations whose change is already there, without running them.
