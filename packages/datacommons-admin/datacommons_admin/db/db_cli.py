@@ -41,7 +41,7 @@ def _setup_spanner_client(ctx: click.Context) -> SpannerClient:
             instance_name=state_params.get("instance_name"),
             tf_state_location=state_params.get("tf_state_location"),
         )
-        project_id = tf.project_id
+        project_id = tf.spanner_project_id or tf.project_id
         instance_id = tf.spanner_instance_id
         database_id = tf.spanner_database_id
         region = tf.region

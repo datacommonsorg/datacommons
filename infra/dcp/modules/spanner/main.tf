@@ -9,6 +9,7 @@ locals {
 
 resource "google_spanner_instance" "main" {
   count            = var.create_instance ? 1 : 0
+  project          = var.spanner_project_id
   name             = local.effective_instance_id
   config           = "regional-${var.region}"
   display_name     = local.effective_instance_id
@@ -19,6 +20,7 @@ resource "google_spanner_instance" "main" {
 
 resource "google_spanner_database" "database" {
   count    = var.create_database ? 1 : 0
+  project  = var.spanner_project_id
   instance = local.resolved_instance_id
   name     = local.effective_database_id
 
@@ -37,8 +39,9 @@ resource "google_bigquery_connection" "spanner_connection" {
   description   = "Federated connection to Spanner for custom DC"
 
   cloud_spanner {
-    database        = "projects/${var.project_id}/instances/${local.resolved_instance_id}/databases/${local.resolved_database_id}"
+    database        = "projects/${var.spanner_project_id}/instances/${local.resolved_instance_id}/databases/${local.resolved_database_id}"
     use_parallelism = true
+    use_data_boost  = var.enable_data_boost
   }
 }
 

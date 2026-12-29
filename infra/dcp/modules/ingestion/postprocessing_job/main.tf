@@ -33,7 +33,7 @@ resource "google_cloud_run_v2_job" "dc_postprocessing_job" {
 
         env {
           name  = "SPANNER_PROJECT_ID"
-          value = var.project_id
+          value = var.spanner_config.project_id
         }
         env {
           name  = "SPANNER_INSTANCE_ID"
@@ -97,7 +97,7 @@ resource "google_project_iam_member" "postprocessing_bq_job_user" {
 }
 
 resource "google_spanner_database_iam_member" "postprocessing_spanner_user" {
-  project  = var.project_id
+  project  = var.spanner_config.project_id
   instance = var.spanner_config.instance_id
   database = var.spanner_config.database_id
   role     = "roles/spanner.databaseUser"
@@ -113,9 +113,19 @@ resource "google_spanner_database_iam_member" "postprocessing_spanner_user" {
 # without granting table read access to other databases on a shared Spanner instance.
 resource "google_spanner_instance_iam_member" "postprocessing_spanner_instance_viewer" {
   count    = var.enable_bigquery_postprocessing && var.spanner_config.enable_bigquery_connection ? 1 : 0
-  project  = var.project_id
+  project  = var.spanner_config.project_id
   instance = var.spanner_config.instance_id
   role     = "roles/spanner.viewer"
+  member   = "serviceAccount:${google_service_account.postprocessing_sa.email}"
+}
+
+# Data Boost reads need spanner.databases.useDataBoost, which roles/spanner.databaseUser doesn't include.
+resource "google_spanner_database_iam_member" "postprocessing_spanner_data_boost" {
+  count    = var.enable_bigquery_postprocessing && var.spanner_config.enable_bigquery_connection && var.spanner_config.enable_data_boost ? 1 : 0
+  project  = var.spanner_config.project_id
+  instance = var.spanner_config.instance_id
+  database = var.spanner_config.database_id
+  role     = "roles/spanner.databaseReaderWithDataBoost"
   member   = "serviceAccount:${google_service_account.postprocessing_sa.email}"
 }
 

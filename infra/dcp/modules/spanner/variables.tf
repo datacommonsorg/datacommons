@@ -29,6 +29,11 @@ variable "database_id" {
   default = ""
 }
 
+variable "spanner_project_id" {
+  type        = string
+  description = "Project that holds the Spanner instance and database"
+}
+
 variable "processing_units" {
   type     = number
   default  = 100
@@ -44,6 +49,12 @@ variable "stateful_deletion_protection" {
 variable "enable_bigquery_connection" {
   type        = bool
   description = "Enable BigQuery federation to Spanner"
+  default     = false
+}
+
+variable "enable_data_boost" {
+  type        = bool
+  description = "Use Data Boost for BigQuery reads from Spanner"
   default     = false
 }
 

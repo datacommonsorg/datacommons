@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import subprocess
 from unittest.mock import MagicMock, patch
 
@@ -80,3 +81,30 @@ def test_init_db_migration_failure(
     result = runner.invoke(admin, ["init-db"])
     assert result.exit_code != 0
     assert "Initialization failed" in result.output
+
+
+@pytest.mark.parametrize(
+    ("extra_outputs", "expected_project"),
+    [
+        ({}, "mock-proj"),
+        ({"spanner_project_id": {"value": "spanner-proj"}}, "spanner-proj"),
+    ],
+    ids=["state-without-the-output", "database-in-another-project"],
+)
+def test_init_db_uses_the_project_that_holds_spanner(
+    mock_terraform_spanner: MagicMock,
+    mock_tf_output_spanner: str,
+    mock_initialize_database: MagicMock,
+    runner: CliRunner,
+    extra_outputs: dict,
+    expected_project: str,
+) -> None:
+    outputs = json.loads(mock_tf_output_spanner) | extra_outputs
+    mock_terraform_spanner.return_value.stdout = json.dumps(outputs)
+
+    with patch("datacommons_admin.db.db_cli.SpannerClient") as mock_cls:
+        result = runner.invoke(admin, ["init-db"])
+
+    assert result.exit_code == 0
+    mock_initialize_database.assert_called_once()
+    assert mock_cls.call_args.kwargs["project_id"] == expected_project

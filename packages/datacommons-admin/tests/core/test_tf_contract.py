@@ -89,6 +89,7 @@ def test_terraform_outputs_from_state_outputs_edge_cases() -> None:
 
     parsed = TerraformOutputs.from_state_outputs(base_valid)
     assert parsed.project_id == "test-proj"
+    assert parsed.spanner_project_id is None
     assert parsed.spanner_instance_id is None
     assert parsed.spanner_database_id is None
     assert parsed.storage_artifacts_bucket_name is None

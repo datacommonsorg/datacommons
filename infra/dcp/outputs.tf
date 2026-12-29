@@ -1,4 +1,9 @@
 
+output "spanner_project_id" {
+  description = "Project that holds the Spanner instance"
+  value       = module.stack.spanner_project_id
+}
+
 output "spanner_instance_id" {
   value = module.stack.spanner_instance_id
 }

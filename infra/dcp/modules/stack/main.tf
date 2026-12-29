@@ -35,10 +35,16 @@ locals {
     ca_cert        = local.redis_ca_cert
   } : null
 
+  # Kept out of effective_spanner_config, which reads module.spanner's outputs. module.spanner needs
+  # this value as an input, so taking it from there would create a dependency cycle.
+  spanner_project_id = coalesce(var.spanner_config.project_id, var.global.project_id)
+
   effective_spanner_config = {
+    project_id                 = local.spanner_project_id
     instance_id                = var.spanner_config.enable && length(module.spanner) > 0 ? module.spanner[0].spanner_instance_id : var.spanner_config.instance_id
     database_id                = var.spanner_config.enable && length(module.spanner) > 0 ? module.spanner[0].spanner_database_id : var.spanner_config.database_id
     enable_bigquery_connection = var.spanner_config.enable && var.spanner_config.enable_bigquery_connection
+    enable_data_boost          = var.spanner_config.enable_data_boost
     bigquery_connection_id     = var.spanner_config.enable && length(module.spanner) > 0 ? module.spanner[0].bigquery_connection_id : ""
   }
 
@@ -138,10 +144,12 @@ module "spanner" {
   create_database                    = var.spanner_config.create_db
   instance_id                        = var.spanner_config.instance_id
   database_id                        = var.spanner_config.database_id
+  spanner_project_id                 = local.spanner_project_id
   processing_units                   = var.spanner_config.processing_units
   stateful_deletion_protection       = var.global.stateful_deletion_protection
   version_retention_period           = var.spanner_config.version_retention_period
   enable_bigquery_connection         = var.spanner_config.enable_bigquery_connection
+  enable_data_boost                  = var.spanner_config.enable_data_boost
   bigquery_connection_name           = var.spanner_config.bigquery_connection_name
   create_bigquery_reservation        = var.spanner_config.create_bigquery_reservation
   bigquery_reservation_slot_capacity = var.spanner_config.bigquery_reservation_slot_capacity
@@ -252,6 +260,7 @@ module "ingestion_workflow" {
   artifacts_bucket_name                = module.storage.artifacts_bucket_name
   ingestion_artifacts_path             = var.ingestion_config.ingestion_artifacts_path
   ingestion_input_path                 = var.ingestion_config.input_path
+  spanner_project_id                   = local.spanner_project_id
   spanner_instance_id                  = local.effective_spanner_config.instance_id
   spanner_database_id                  = local.effective_spanner_config.database_id
   vpc_network                          = local.effective_vpc_network
@@ -498,6 +507,15 @@ resource "terraform_data" "redis_network_validation" {
     precondition {
       condition     = !var.redis_config.enable || (var.network_config.enable && var.network_config.enable_workload_vpc)
       error_message = "enable_redis is set to true, but enable_network or enable_workload_vpc is false. Cloud Memorystore for Redis instances only have private IP addresses and require VPC networking to be accessible from Cloud Run services."
+    }
+  }
+}
+
+resource "terraform_data" "spanner_project_validation" {
+  lifecycle {
+    precondition {
+      condition     = !var.datacommons_services_config.enable || local.spanner_project_id == var.global.project_id
+      error_message = "spanner_project_id is set to a different project, but enable_datacommons_services is true. The services container reads Spanner from project_id, so it can't use a database in another project."
     }
   }
 }

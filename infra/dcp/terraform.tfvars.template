@@ -60,6 +60,7 @@ enable_redis = false
 # like to reuse, set this to false and provide the ID.
 spanner_create_instance = true
 # spanner_instance_id     = "existing-spanner-instance"
+# spanner_project_id      = "other-project-id" # only if the instance is in another project
 
 # =============================================================================
 # Serving & Public Ingress (Data Commons Services)

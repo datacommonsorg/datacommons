@@ -295,6 +295,12 @@ variable "spanner_database_id" {
   default     = ""
 }
 
+variable "spanner_project_id" {
+  description = "The project that holds the Spanner instance. Defaults to project_id. Set it to use a Spanner database in another project. Terraform then needs permission to grant IAM roles on that database, and enable_datacommons_services must be false."
+  type        = string
+  default     = ""
+}
+
 variable "spanner_version_retention_period" {
   description = "Spanner database version retention period (e.g., 24h)"
   type        = string
@@ -317,6 +323,12 @@ variable "spanner_enable_embeddings_generation" {
   description = "Enable embedding generation in Spanner"
   type        = bool
   default     = true
+}
+
+variable "spanner_enable_data_boost" {
+  description = "Run postprocessing reads from Spanner on Data Boost instead of the instance's own compute. Use it when the instance also serves traffic. Data Boost is billed separately."
+  type        = bool
+  default     = false
 }
 
 variable "spanner_bigquery_connection_name" {
