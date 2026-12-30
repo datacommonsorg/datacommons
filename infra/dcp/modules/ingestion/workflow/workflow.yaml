@@ -21,8 +21,7 @@ main:
           - lock_timeout: ${lock_acquisition_timeout}
           - run_embeddings: ${enable_embeddings_generation}
           - run_postproc: ${enable_bigquery_postprocessing}
-          # The preprocessor decides this for its imports. Base DC builds the hierarchy on every load.
-          - generate_stat_var_groups: ${is_base_dc}
+          - generate_stat_var_groups: false
           # Ingestion-only options, both off by default. forceIngestion loads versions that are
           # already loaded. skipDelete keeps an import's existing data that isn't in the new files.
           - force_ingestion: '$${text.to_lower(string(default(map.get(input, "forceIngestion"), false))) == "true"}'
@@ -46,7 +45,8 @@ main:
               tempLocation: '$${temp_gcs_uri}'
               stagingLocation: '$${temp_gcs_uri}'
               forceCombineNodes: '${force_combine_nodes}'
-              isBaseDc: '${is_base_dc}'
+              # The Dataflow template and the aggregation job take a switch instead of the prefix itself.
+              isBaseDc: '${provenance_prefix == "dc/base/"}'
     - validate_mode:
         switch:
           - condition: '$${not(mode in ["INGEST", "DRY_RUN"])}'
@@ -192,6 +192,8 @@ main:
     - use_expanded_imports:
         assign:
           - launch_params.importList: '$${json.encode_to_string(decoded_imports)}'
+          # The preprocessor decides this for its imports. Without it, always build the hierarchy.
+          - generate_stat_var_groups: true
 
     - extract_provenance_dcids:
         for:
@@ -500,12 +502,12 @@ run_postprocessing_job:
                     - name: 'WORKFLOW_EXECUTION_ID'
                       value: '$${workflow_id}'
                   args:
-                    - "${is_base_dc ? "--is_base_dc" : "--no-is_base_dc"}"
+                    - "${provenance_prefix == "dc/base/" ? "--is_base_dc" : "--no-is_base_dc"}"
                     - "--config_path=${aggregation_config_path}"
                     - "--import_list"
                     - '$${json.encode_to_string(import_list)}'
                     - '$${if(generate_stat_var_groups, "--generate_stat_var_groups", "--no-generate_stat_var_groups")}'
-                    - "${is_base_dc ? "--no-generate_topic_list_edges" : "--generate_topic_list_edges"}"
+                    - "${generate_topic_list_edges ? "--generate_topic_list_edges" : "--no-generate_topic_list_edges"}"
                     - "--no-dry_run"
           # Without this the connector gives up after 30 minutes, and a load that worked gets rolled back.
           connector_params:

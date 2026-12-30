@@ -17,7 +17,8 @@
 # These check values that Terraform renders into workflow.yaml. The workflow logic itself isn't run.
 #
 #   - Run 1 (`default_configuration`) checks the settings DCP deployments use.
-#   - Run 2 (`base_dc_configuration`) checks the settings base Data Commons uses.
+#   - Run 2 (`internal_settings`) checks that each internal setting reaches the workflow.
+#   - Run 3 (`unsupported_provenance_prefix`) checks that other prefixes are rejected.
 
 mock_provider "google" {}
 
@@ -61,6 +62,7 @@ run "default_configuration" {
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "forceCombineNodes: 'true'") &&
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "not false") &&
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "\"--no-is_base_dc\"") &&
+      strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "\"--generate_topic_list_edges\"") &&
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "--config_path=aggregation/configs/common.yaml")
     )
     error_message = "DCP deployments must load and aggregate with DCP settings, and refuse expanded input"
@@ -83,12 +85,14 @@ run "default_configuration" {
   }
 }
 
-run "base_dc_configuration" {
+# These are the values base Data Commons uses.
+run "internal_settings" {
   command = plan
 
   variables {
     allow_expanded_input       = true
-    is_base_dc                 = true
+    provenance_prefix          = "dc/base/"
+    generate_topic_list_edges  = false
     force_combine_nodes        = false
     aggregation_config_path    = "aggregation/configs/base_dc/common.yaml"
     postprocessing_job_timeout = "43200s"
@@ -106,6 +110,16 @@ run "base_dc_configuration" {
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "timeout: 43800") &&
       strcontains(google_workflows_workflow.ingestion_orchestrator[0].source_contents, "max_retries: 1440")
     )
-    error_message = "Base Data Commons settings must reach the load, the aggregation job and the lock"
+    error_message = "Internal settings must reach the load, the aggregation job and the lock"
   }
+}
+
+run "unsupported_provenance_prefix" {
+  command = plan
+
+  variables {
+    provenance_prefix = "my/prefix/"
+  }
+
+  expect_failures = [var.provenance_prefix]
 }

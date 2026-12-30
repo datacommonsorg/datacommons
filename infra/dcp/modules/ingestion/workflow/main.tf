@@ -59,7 +59,8 @@ resource "google_workflows_workflow" "ingestion_orchestrator" {
     lock_max_retries                     = local.lock_max_retries
     postprocessing_connector_timeout     = local.postprocessing_connector_timeout
     allow_expanded_input                 = var.allow_expanded_input
-    is_base_dc                           = var.is_base_dc
+    provenance_prefix                    = var.provenance_prefix
+    generate_topic_list_edges            = var.generate_topic_list_edges
     force_combine_nodes                  = var.force_combine_nodes
     aggregation_config_path              = var.aggregation_config_path
   })

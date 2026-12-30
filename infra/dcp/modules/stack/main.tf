@@ -273,7 +273,8 @@ module "ingestion_workflow" {
   postprocessing_job_name             = var.ingestion_config.enable_ingestion ? module.ingestion_postprocessing_job[0].job_name : ""
   postprocessing_job_timeout          = var.ingestion_config.postprocessing_job_timeout
   allow_expanded_input                = var.ingestion_config.allow_expanded_input
-  is_base_dc                          = var.ingestion_config.is_base_dc
+  provenance_prefix                   = var.ingestion_config.provenance_prefix
+  generate_topic_list_edges           = var.ingestion_config.generate_topic_list_edges
   force_combine_nodes                 = var.ingestion_config.force_combine_nodes
   aggregation_config_path             = var.ingestion_config.aggregation_config_path
   enable_datacommons_services_restart = var.datacommons_services_config.enable

@@ -114,10 +114,26 @@ variable "allow_expanded_input" {
   default     = false
 }
 
-variable "is_base_dc" {
+variable "provenance_prefix" {
+  type        = string
+  description = <<-EOT
+    Prefix for the IDs of the provenances this stack writes. Empty, or dc/base/.
+    The Dataflow template and the aggregation job tie three other things to dc/base/:
+    they write a definition for stat vars that don't have one, use dc/ instead of c/ for
+    the IDs of generated stat var groups, and leave basic population types out of those groups.
+  EOT
+  default     = ""
+
+  validation {
+    condition     = contains(["", "dc/base/"], var.provenance_prefix)
+    error_message = "provenance_prefix must be empty or dc/base/. The Dataflow template and the aggregation job don't support other prefixes."
+  }
+}
+
+variable "generate_topic_list_edges" {
   type        = bool
-  description = "Load into the base Data Commons graph: provenances get the dc/base/ prefix, and aggregations run with base Data Commons settings"
-  default     = false
+  description = "Have the aggregation job write the lists of variables and members for each topic"
+  default     = true
 }
 
 variable "force_combine_nodes" {
