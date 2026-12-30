@@ -132,6 +132,14 @@ variable "ingestion_config" {
     workflow_lock_acquisition_timeout = number
     helper_service_image              = optional(string)
 
+    # Internal settings that aren't exposed as root variables. A deployment that needs
+    # different values, like base Data Commons, sets them in its own main.tf.
+    allow_expanded_input      = optional(bool, false)
+    provenance_prefix         = optional(string, "")
+    generate_topic_list_edges = optional(bool, true)
+    force_combine_nodes       = optional(bool, true)
+    aggregation_config_path   = optional(string, "aggregation/configs/common.yaml")
+
     # Worker Network Configuration (Dataflow & Cloud Batch)
     worker_ip_configuration = optional(string, "WORKER_IP_UNSPECIFIED")
     worker_subnetwork       = optional(string, "")
