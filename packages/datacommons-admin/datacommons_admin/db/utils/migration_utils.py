@@ -43,11 +43,10 @@ def is_database_initialized(spanner_client: SpannerClient) -> bool:
 def _lock_busy_message(spanner_client: SpannerClient) -> str:
     """Explains who holds the lock and what to do about it."""
     lock = spanner_client.get_lock_state()
-    holder = f"'{lock.owner}'" if lock.owner else "another process or workflow"
+    if not lock.owner:
+        return "Could not acquire database lock, but it has been released since. Run this command again."
     since = f" since {lock.acquired_at.isoformat()}" if lock.acquired_at else ""
-    message = (
-        f"Could not acquire database lock: Lock is currently held by {holder}{since}.\n"
-    )
+    message = f"Could not acquire database lock: Lock is currently held by '{lock.owner}'{since}.\n"
     if lock.owner != _MIGRATION_LOCK_OWNER:
         return (
             f"{message}An ingestion workflow may currently be running. "
@@ -99,6 +98,8 @@ def _apply_migrations(spanner_client: SpannerClient, runner: MigrationRunner) ->
             "Successfully applied all schema migrations!", fg="green", bold=True
         )
         return True
+    except click.ClickException:
+        raise
     except Exception as e:
         raise click.ClickException(f"Failed to apply schema migrations: {e}") from e
     finally:

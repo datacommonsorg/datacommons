@@ -152,6 +152,24 @@ def test_migrate_db_lock_busy_error(
         "Please wait for active ingestions to finish before running migrations"
         in result.output
     )
+    assert "Failed to apply schema migrations" not in result.output
+    mock_runner.apply_migration.assert_not_called()
+    mock_client.release_lock.assert_not_called()
+
+
+def test_migrate_db_lock_released_before_it_is_read(
+    mock_migration_setup: tuple[MagicMock, MagicMock],
+    mock_pending_migration: MagicMock,
+    runner: CliRunner,
+) -> None:
+    mock_client, mock_runner = mock_migration_setup
+    mock_runner.get_pending_migrations.return_value = [mock_pending_migration]
+    mock_client.acquire_lock.return_value = False
+    mock_client.get_lock_state.return_value = LockState(exists=True, owner=None)
+
+    result = runner.invoke(admin, ["migrate-db", "-y"])
+    assert result.exit_code != 0
+    assert "it has been released since. Run this command again" in result.output
     mock_runner.apply_migration.assert_not_called()
     mock_client.release_lock.assert_not_called()
 
