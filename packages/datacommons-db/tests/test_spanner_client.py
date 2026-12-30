@@ -14,7 +14,7 @@
 
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -25,6 +25,7 @@ from datacommons_db.clients import (
     QueryResult,
     SpannerClient,
 )
+from datacommons_db.clients.models import LockState
 from google.cloud import spanner
 
 
@@ -537,16 +538,34 @@ def test_acquire_and_release_lock_lifecycle(fake_spanner_db: FakeSpannerDatabase
     assert released is True
 
 
-def test_acquire_lock_held_by_other(fake_spanner_db: FakeSpannerDatabase):
+@pytest.mark.parametrize(
+    "acquired_at",
+    [datetime.now(UTC), datetime.now(UTC) - timedelta(days=2), None],
+    ids=["just-acquired", "two-days-old", "no-timestamp"],
+)
+def test_acquire_lock_never_takes_a_held_lock(
+    fake_spanner_db: FakeSpannerDatabase, acquired_at: datetime | None
+):
+    held = {
+        "LockID": "global_ingestion_lock",
+        "LockOwner": "other-owner",
+        "AcquiredTimestamp": acquired_at,
+    }
+    fake_spanner_db.tables["IngestionLock"] = [dict(held)]
     client = SpannerClient("proj", "inst", "db", region="us-central1")
 
-    # Mock snapshot returning an active lock owned by another workflow
-    mock_snapshot = MagicMock()
-    mock_snapshot.execute_sql.return_value = [["other-owner", datetime.now(UTC)]]
-    fake_spanner_db.snapshot = MagicMock(return_value=mock_snapshot)
+    assert client.acquire_lock(workflow_id="my-workflow") is False
+    assert fake_spanner_db.tables["IngestionLock"] == [held]
 
-    acquired = client.acquire_lock(workflow_id="my-workflow", timeout=300)
-    assert acquired is False
+
+def test_get_lock_state(fake_spanner_db: FakeSpannerDatabase):
+    client = SpannerClient("proj", "inst", "db", region="us-central1")
+    assert client.get_lock_state() == LockState(exists=False)
+
+    client.acquire_lock(workflow_id="my-workflow")
+    lock = client.get_lock_state()
+    assert lock.owner == "my-workflow"
+    assert lock.acquired_at is not None
 
 
 def test_release_lock_not_owner(fake_spanner_db: FakeSpannerDatabase):

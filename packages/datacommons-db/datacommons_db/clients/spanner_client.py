@@ -14,11 +14,11 @@
 
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from typing import Any
 
 from google.auth.credentials import Credentials
 from google.cloud import spanner
+from google.cloud.spanner_v1.snapshot import Snapshot
 from google.cloud.spanner_v1.transaction import Transaction
 
 from datacommons_db.clients.models import (
@@ -34,7 +34,6 @@ from datacommons_db.utils.validators import (
     validate_table_name,
 )
 
-DEFAULT_LOCK_TIMEOUT_SECONDS: int = 300
 GLOBAL_INGESTION_LOCK_ID: str = "global_ingestion_lock"
 
 
@@ -262,20 +261,10 @@ class SpannerClient:
             )
 
     @staticmethod
-    def _is_lock_stale(acquired_at: datetime | None, timeout: int) -> bool:
-        """Determines if a held lock timestamp has exceeded the timeout duration."""
-        if acquired_at is None:
-            return True
-        acquired_dt = (
-            acquired_at if acquired_at.tzinfo else acquired_at.replace(tzinfo=UTC)
-        )
-        return (datetime.now(UTC) - acquired_dt).total_seconds() > timeout
-
-    @staticmethod
-    def _get_lock_state(transaction: Transaction, lock_id: str) -> LockState:
-        """Fetches the current lock row within a transaction."""
+    def _get_lock_state(reader: Transaction | Snapshot, lock_id: str) -> LockState:
+        """Fetches the current lock row within a transaction or snapshot."""
         sql = "SELECT LockOwner, AcquiredTimestamp FROM IngestionLock WHERE LockID = @lockId"
-        rows = transaction.execute_sql(
+        rows = reader.execute_sql(
             sql,
             params={"lockId": lock_id},
             param_types={"lockId": spanner.param_types.STRING},
@@ -285,20 +274,26 @@ class SpannerClient:
             return LockState(exists=True, owner=owner, acquired_at=acquired_at)
         return LockState(exists=False)
 
-    def acquire_lock(
-        self,
-        workflow_id: str,
-        timeout: int = DEFAULT_LOCK_TIMEOUT_SECONDS,
-    ) -> bool:
+    def get_lock_state(self) -> LockState:
+        """Returns who holds the global ingestion lock and since when.
+
+        Raises:
+            Exception: If the query fails.
+        """
+        with self.database.snapshot() as snapshot:
+            return self._get_lock_state(snapshot, GLOBAL_INGESTION_LOCK_ID)
+
+    def acquire_lock(self, workflow_id: str) -> bool:
         """Attempts to acquire the global ingestion lock directly in Spanner.
+
+        A held lock is never treated as stale, whatever its age. Ingestions can hold
+        it for hours, and the ingestion helper follows the same rule.
 
         Args:
             workflow_id: The ID of the workflow or process attempting to acquire the lock.
-            timeout: Maximum duration in seconds after which a held lock is considered stale.
-                Defaults to DEFAULT_LOCK_TIMEOUT_SECONDS (300s).
 
         Returns:
-            True if the lock was acquired, False if currently held by an active owner.
+            True if the lock was acquired, False if it already has an owner.
 
         Raises:
             Exception: If database transaction execution fails.
@@ -306,7 +301,7 @@ class SpannerClient:
 
         def _acquire(transaction: Transaction) -> bool:
             lock = self._get_lock_state(transaction, GLOBAL_INGESTION_LOCK_ID)
-            if lock.owner and not self._is_lock_stale(lock.acquired_at, timeout):
+            if lock.owner:
                 return False
 
             sql_statement = (
